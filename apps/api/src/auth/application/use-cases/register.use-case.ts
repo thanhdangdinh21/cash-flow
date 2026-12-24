@@ -42,7 +42,7 @@ export class RegisterUseCase {
             { email: normalizeEmail(dto.email), passwordHash, name: dto.name },
             tx,
           );
-          await this.seedAccounts.execute(tx, user.id);
+          await this.seedAccounts.execute(tx, user.id, dto.currencyCode);
           await this.seedCategories.execute(user.id, tx);
           return user;
         },

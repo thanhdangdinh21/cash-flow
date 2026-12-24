@@ -31,3 +31,8 @@ export const CURRENCIES: Currency[] = [
   { code: 'TRY', name: 'Turkish Lira', symbol: '₺' },
   { code: 'XAU', name: 'Gold (troy oz)', symbol: 'Au' },
 ];
+
+/** Currency to preselect at signup, before there is any wallet to copy. */
+export function defaultCurrency(language: string): string {
+  return language === 'vi' ? 'VND' : 'USD';
+}

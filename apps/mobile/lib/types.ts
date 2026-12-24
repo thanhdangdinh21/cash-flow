@@ -30,6 +30,8 @@ export interface AccountData {
 export interface AccountDetailData extends AccountData {
   monthIn: number;
   monthOut: number;
+  // False once the account has a transaction besides its opening balance
+  canChangeCurrency: boolean;
   lots: {
     id: string;
     type: 'DEBIT' | 'CREDIT';

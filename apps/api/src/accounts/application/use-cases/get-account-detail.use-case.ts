@@ -4,6 +4,7 @@ import {
   NotFoundException,
 } from '@nestjs/common';
 import { PrismaService } from '../../../prisma/prisma.service';
+import { hasTransactions } from '../../infrastructure/account-currency';
 
 // Account detail for the mobile screens: balance + this month's in/out flow
 // + holdings with their purchase lots (DEBIT journal entries carrying qty).
@@ -61,6 +62,8 @@ export class GetAccountDetailUseCase {
         })
       : [];
 
-    return { ...account, monthIn, monthOut, lots };
+    const canChangeCurrency = !(await hasTransactions(this.prisma, id));
+
+    return { ...account, monthIn, monthOut, lots, canChangeCurrency };
   }
 }

@@ -1,10 +1,12 @@
-import { ActivityIndicator, Text, View } from 'react-native';
+import { useState } from 'react';
+import { ActivityIndicator, Alert, Text, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { useLocalSearchParams } from 'expo-router';
 import { useTranslation } from 'react-i18next';
-import { useAccountDetail, useTransactions } from '@/lib/hooks';
+import { useAccountDetail, useTransactions, useUpdateAccount } from '@/lib/hooks';
 import { money, num } from '@/lib/format';
 import type { AccountDetailData } from '@/lib/types';
+import { CurrencySheet } from '@/components/CurrencySheet';
 import { Page } from '@/components/ui/Page';
 import { Head } from '@/components/ui/Head';
 import { ListBlock } from '@/components/ui/ListBlock';
@@ -86,6 +88,50 @@ function CommodityDetail({ account }: { account: AccountDetailData }) {
   );
 }
 
+// Currency belongs to the account. It can be corrected until there are
+// transactions, whose amounts are already in it.
+function CurrencyBlock({ account }: { account: AccountDetailData }) {
+  const { t } = useTranslation();
+  const [open, setOpen] = useState(false);
+  const update = useUpdateAccount();
+  const editable = account.canChangeCurrency;
+
+  return (
+    <ListBlock eyebrow={t('accounts.form.currency')} className="mt-6">
+      <Row
+        first
+        tile={<Tile icon="cash-outline" />}
+        title={account.currencyCode}
+        trailing={
+          <Ionicons
+            name={editable ? 'chevron-forward' : 'lock-closed-outline'}
+            size={16}
+            color="#8C897D"
+          />
+        }
+        onPress={editable && !update.isPending ? () => setOpen(true) : undefined}
+      />
+      <Text className="font-sans text-[12.5px] text-ink-3">
+        {t(editable ? 'accounts.detail.currencyChangeable' : 'accounts.detail.currencyLocked')}
+      </Text>
+      <CurrencySheet
+        visible={open}
+        onClose={() => setOpen(false)}
+        value={account.currencyCode}
+        onSelect={(currencyCode) =>
+          update.mutate(
+            { id: account.id, currencyCode },
+            {
+              onError: (err: any) =>
+                Alert.alert(t('common.error'), err.response?.data?.message ?? t('common.error')),
+            },
+          )
+        }
+      />
+    </ListBlock>
+  );
+}
+
 export default function AccountDetailScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const { t } = useTranslation();
@@ -156,6 +202,8 @@ export default function AccountDetailScreen() {
           </ListBlock>
         </>
       )}
+
+      <CurrencyBlock account={account} />
     </Page>
   );
 }

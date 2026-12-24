@@ -54,6 +54,8 @@ export interface RegisterInput {
   email: string;
   name: string;
   password: string;
+  /** Currency of the first wallet; every wallet has its own */
+  currencyCode: string;
 }
 
 export interface LoginInput {
@@ -145,6 +147,8 @@ export interface AccountDetail extends Account {
   /** Computed via Number(...) in the use-case — already a number */
   monthOut: number;
   lots: AccountHoldingLot[];
+  /** False once the account has a transaction besides its opening balance */
+  canChangeCurrency: boolean;
 }
 
 export interface CreateHoldingInput {
@@ -162,6 +166,8 @@ export interface CreateAccountInput {
 
 export interface UpdateAccountInput {
   name?: string;
+  /** Rejected once the account has transactions (see AccountDetail.canChangeCurrency) */
+  currencyCode?: string;
 }
 
 // -----------------------------------------------------------------------------

@@ -14,6 +14,7 @@ export interface CreateAccountData {
 
 export interface UpdateAccountData {
   name?: string;
+  currencyCode?: string;
 }
 
 export interface CreateAccountWithHoldingsData extends CreateAccountData {

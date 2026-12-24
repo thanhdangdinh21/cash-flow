@@ -147,3 +147,12 @@ export function useDeleteTransaction() {
     onSuccess: invalidate,
   });
 }
+
+export function useUpdateAccount() {
+  const invalidate = useMoneyInvalidation();
+  return useMutation({
+    mutationFn: ({ id, ...input }: { id: string; currencyCode: string }) =>
+      api.patch(`/accounts/${id}`, input),
+    onSuccess: invalidate,
+  });
+}

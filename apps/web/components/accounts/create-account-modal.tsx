@@ -3,19 +3,12 @@
 import { useId, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { CreditCard, Gem, Wallet } from "lucide-react";
-import { CURRENCIES } from "@repo/shared/currencies";
 import { Button } from "@/components/ui/button";
+import { CurrencySelect } from "@/components/ui/currency-select";
 import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@/components/ui/select";
-import { useCreateAccount } from "@/hooks/use-accounts";
+import { useAccounts, useCreateAccount } from "@/hooks/use-accounts";
 import { extractErrorMessage } from "@/lib/api/errors";
 import { parseMoneyText, sanitizeMoneyInput } from "@repo/shared/amount";
 import { cn } from "@/lib/utils";
@@ -42,7 +35,10 @@ function CreateAccountForm({ onClose }: { onClose: () => void }) {
 
   const [kind, setKind] = useState<AccountKind>("cash");
   const [name, setName] = useState("");
-  const [currencyCode, setCurrencyCode] = useState("USD");
+  // Starts as the first wallet's currency; every wallet can have its own
+  const { data: accounts = [] } = useAccounts();
+  const [pickedCurrency, setPickedCurrency] = useState<string | null>(null);
+  const currencyCode = pickedCurrency ?? accounts[0]?.currencyCode ?? "USD";
   const [initialBalance, setInitialBalance] = useState("");
   const [unitName, setUnitName] = useState("");
   const [error, setError] = useState<string | null>(null);
@@ -124,18 +120,11 @@ function CreateAccountForm({ onClose }: { onClose: () => void }) {
 
         <div className="flex flex-col gap-1.5">
           <Label htmlFor={`${fieldId}-currency`}>{t("accounts.form.currency")}</Label>
-          <Select value={currencyCode} onValueChange={setCurrencyCode}>
-            <SelectTrigger id={`${fieldId}-currency`}>
-              <SelectValue />
-            </SelectTrigger>
-            <SelectContent>
-              {CURRENCIES.map((c) => (
-                <SelectItem key={c.code} value={c.code}>
-                  {c.code} — {c.name}
-                </SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
+          <CurrencySelect
+            id={`${fieldId}-currency`}
+            value={currencyCode}
+            onChange={setPickedCurrency}
+          />
         </div>
 
         <div className="flex flex-col gap-1.5">
