@@ -8,14 +8,17 @@ import { money, monthYear } from '@/lib/format';
 import { Page } from '@/components/ui/Page';
 import { Head } from '@/components/ui/Head';
 import { Stat, StatDivider } from '@/components/ui/Stat';
+import { useCurrencyTabs } from '@/components/ui/CurrencyTabs';
 import { Segs } from '@/components/ui/Segs';
 import { CategoryIcon, categoryMeta } from '@/components/CategoryIcon';
 
 // Horizontal tinted category bars (design CatBars)
 function CatBars({
   items,
+  currencyCode,
   onPressItem,
 }: {
+  currencyCode: string;
   items: { categoryId: string | null; name: string; icon: string | null; amount: number }[];
   onPressItem: (categoryId: string) => void;
 }) {
@@ -34,7 +37,7 @@ function CatBars({
                   className="font-sans text-[13px] text-ink-2"
                   style={{ fontVariant: ['tabular-nums'] }}
                 >
-                  {money(item.amount, { cents: false })}
+                  {money(item.amount, currencyCode, { cents: false })}
                 </Text>
               </View>
               <View className="h-[7px] rounded-full bg-paper overflow-hidden">
@@ -67,8 +70,9 @@ export default function SpendingScreen() {
   const [direction, setDirection] = useState<'out' | 'in'>('out');
   const { data: report, isLoading } = useSpendingReport(direction);
 
-  const top = report?.items[0];
-  const topShare = report && report.total > 0 && top ? Math.round((top.amount / report.total) * 100) : 0;
+  const { entry, tabs } = useCurrencyTabs(report?.currencies);
+  const top = entry?.items[0];
+  const topShare = entry && entry.total > 0 && top ? Math.round((top.amount / entry.total) * 100) : 0;
 
   return (
     <Page>
@@ -89,28 +93,28 @@ export default function SpendingScreen() {
         <View className="py-16 items-center">
           <ActivityIndicator color="#181712" />
         </View>
+      ) : !entry ? (
+        <Text className="font-sans text-base text-ink-4 py-12 text-center">
+          {t('insights.noSpending')}
+        </Text>
       ) : (
         <>
+          {tabs}
           <View className="flex-row gap-4 mb-5">
             <Stat
               big
               label={direction === 'out' ? t('insights.totalOut') : t('insights.totalIn')}
-              value={`${direction === 'out' ? '−' : '+'} ${money(report.total, { cents: false })}`}
+              value={`${direction === 'out' ? '−' : '+'} ${money(entry.total, entry.currencyCode, { cents: false })}`}
               tone={direction === 'out' ? 'neg' : 'pos'}
             />
             <StatDivider />
-            <Stat big label={t('insights.dailyAverage')} value={money(report.dailyAverage, { cents: false })} />
+            <Stat big label={t('insights.dailyAverage')} value={money(entry.dailyAverage, entry.currencyCode, { cents: false })} />
           </View>
 
-          {report.items.length === 0 ? (
-            <Text className="font-sans text-base text-ink-4 py-12 text-center">
-              {t('insights.noSpending')}
-            </Text>
-          ) : (
-            <>
               <View className="bg-paper-2 rounded-xl px-4 py-4.5 py-5">
                 <CatBars
-                  items={report.items}
+                  items={entry.items}
+                  currencyCode={entry.currencyCode}
                   onPressItem={(id) => router.push(`/reports/category/${id}`)}
                 />
               </View>
@@ -122,8 +126,6 @@ export default function SpendingScreen() {
                   </Text>
                 </View>
               ) : null}
-            </>
-          )}
         </>
       )}
     </Page>

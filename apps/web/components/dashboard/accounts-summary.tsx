@@ -40,7 +40,7 @@ export function AccountsSummary({ wallets }: { wallets: HomeReportWallet[] }) {
                     balance < 0 ? "text-negative" : "text-ink"
                   )}
                 >
-                  {money(balance, { sign: balance < 0 })}
+                  {money(balance, wallet.currencyCode)}
                 </span>
               </div>
             );

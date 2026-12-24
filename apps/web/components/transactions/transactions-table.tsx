@@ -21,8 +21,9 @@ import {
   TableRow,
 } from "@/components/ui/table";
 import { isDialogOpen } from "@/lib/dom";
-import { dayLabel, money, toAmount } from "@/lib/format";
-import { txnAccountLabel, txnSign, txnTitle } from "@/lib/txn";
+import type { CurrencyAmount } from "@repo/shared/money";
+import { dayLabel, money, moneyList, toAmount } from "@/lib/format";
+import { txnAccountLabel, txnCurrency, txnSign, txnTitle, txnTotals } from "@/lib/txn";
 import { useTxnCaption, useTxnTitleLabels } from "@/lib/use-txn-labels";
 import { cn } from "@/lib/utils";
 import type { Transaction, TransactionType } from "@/lib/api/types";
@@ -38,7 +39,7 @@ const TYPE_ICON: Record<TransactionType, LucideIcon> = {
 interface DayGroup {
   key: string;
   label: string;
-  total: number;
+  totals: CurrencyAmount[];
   items: Transaction[];
 }
 
@@ -46,12 +47,11 @@ function groupByDay(items: Transaction[], lang: string): DayGroup[] {
   const map = new Map<string, DayGroup>();
   for (const t of items) {
     const key = t.date.slice(0, 10);
-    const group = map.get(key) ?? { key, label: dayLabel(t.date, lang), total: 0, items: [] };
-    group.total += txnSign(t) * toAmount(t.amount);
+    const group = map.get(key) ?? { key, label: dayLabel(t.date, lang), totals: [], items: [] };
     group.items.push(t);
     map.set(key, group);
   }
-  return [...map.values()];
+  return [...map.values()].map((g) => ({ ...g, totals: txnTotals(g.items) }));
 }
 
 export function TransactionsTable({
@@ -97,10 +97,7 @@ export function TransactionsTable({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [flatIds]);
 
-  const netTotal = useMemo(
-    () => transactions.reduce((sum, txn) => sum + txnSign(txn) * toAmount(txn.amount), 0),
-    [transactions]
-  );
+  const netTotals = useMemo(() => txnTotals(transactions), [transactions]);
 
   const allChecked = flatIds.length > 0 && flatIds.every((id) => checkedIds.has(id));
   const someChecked = !allChecked && flatIds.some((id) => checkedIds.has(id));
@@ -169,7 +166,7 @@ export function TransactionsTable({
                     >
                       <div className="flex items-center justify-between">
                         <span>{group.label}</span>
-                        <span className="amount">{money(group.total, { sign: true })}</span>
+                        <span className="amount">{moneyList(group.totals, { sign: true })}</span>
                       </div>
                     </TableCell>
                   </TableRow>
@@ -193,7 +190,7 @@ export function TransactionsTable({
                           <Checkbox
                             aria-label={t("web.transactions.selectRow", {
                               description: txnTitle(txn, titleLabels),
-                              amount: money(toAmount(txn.amount)),
+                              amount: money(txn.amount, txnCurrency(txn)),
                             })}
                             checked={checkedIds.has(txn.id)}
                             onCheckedChange={() => onToggleChecked(txn.id)}
@@ -227,6 +224,7 @@ export function TransactionsTable({
                         >
                           {money(
                             sign === 0 ? toAmount(txn.amount) : sign * toAmount(txn.amount),
+                            txnCurrency(txn),
                             { sign: sign !== 0 }
                           )}
                         </TableCell>
@@ -265,7 +263,7 @@ export function TransactionsTable({
               {t("web.transactions.transactionCount", { count: transactions.length })}
             </span>
             <span className="amount font-medium text-ink-2">
-              {money(netTotal, { sign: true })}
+              {moneyList(netTotals, { sign: true })}
             </span>
             {moreAvailable && (
               <>

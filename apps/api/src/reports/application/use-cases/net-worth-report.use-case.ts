@@ -1,7 +1,12 @@
 import { Injectable } from '@nestjs/common';
 import { PrismaService } from '../../../prisma/prisma.service';
 import { balanceDelta } from '../../../transactions/application/balance.helpers';
-import { NetWorthService } from '../net-worth.service';
+import {
+  sortCurrencies,
+  userCurrencyOrder,
+  withoutEmpty,
+} from '../currency-groups';
+import { NetWorthService, round4 } from '../net-worth.service';
 
 const MONTH_LABELS = [
   'Jan',
@@ -38,8 +43,9 @@ export class NetWorthReportUseCase {
       );
     }
 
-    const [summary, entries] = await Promise.all([
+    const [summary, order, entries] = await Promise.all([
       this.netWorth.summary(userId),
+      userCurrencyOrder(this.prisma, userId),
       this.prisma.journalEntry.findMany({
         where: {
           // Same accounts as NetWorthService. `current` leaves deleted accounts
@@ -56,35 +62,54 @@ export class NetWorthReportUseCase {
         select: {
           type: true,
           amount: true,
-          account: { select: { type: true } },
+          account: { select: { type: true, currencyCode: true } },
           transaction: { select: { date: true } },
         },
       }),
     ]);
 
-    // Same rule as every other screen (see NetWorthService)
-    const current = summary.netWorth;
-
-    // Net-worth delta per month bucket (asset deltas add, liability subtract)
-    const monthDelta = new Map<number, number>();
+    // Net-worth delta per currency and month (asset deltas add, liability subtract)
+    const deltas = new Map<string, Map<number, number>>();
     for (const e of entries) {
       const d = e.transaction.date;
       const key = d.getUTCFullYear() * 12 + d.getUTCMonth();
       const delta = balanceDelta(e.account.type, e.type, Number(e.amount));
       const signed = e.account.type === 'ASSET' ? delta : -delta;
-      monthDelta.set(key, (monthDelta.get(key) ?? 0) + signed);
+      const months =
+        deltas.get(e.account.currencyCode) ?? new Map<number, number>();
+      months.set(key, (months.get(key) ?? 0) + signed);
+      deltas.set(e.account.currencyCode, months);
     }
 
-    // Walk backwards: value at end of month M = value at end of M+1 − delta(M+1)
-    const series: { label: string; value: number }[] = [];
-    let value = current;
-    for (let i = points - 1; i >= 0; i--) {
-      const monthStart = boundaries[i];
-      const key = monthStart.getUTCFullYear() * 12 + monthStart.getUTCMonth();
-      series.unshift({ label: MONTH_LABELS[monthStart.getUTCMonth()], value });
-      value -= monthDelta.get(key) ?? 0;
-    }
+    // Same rule as every other screen (see NetWorthService). A currency can be
+    // empty today and still have history, so it isn't only the summary's list.
+    const currentOf = new Map(
+      summary.currencies.map((c) => [c.currencyCode, c.netWorth]),
+    );
+    const currencies = sortCurrencies(
+      [...currentOf.keys(), ...deltas.keys()],
+      order,
+    ).map((currencyCode) => {
+      const current = currentOf.get(currencyCode) ?? 0;
+      // Walk backwards: value at end of month M = value at end of M+1 − delta(M+1)
+      const series: { label: string; value: number }[] = [];
+      let value = current;
+      for (let i = points - 1; i >= 0; i--) {
+        const monthStart = boundaries[i];
+        const key = monthStart.getUTCFullYear() * 12 + monthStart.getUTCMonth();
+        series.unshift({
+          label: MONTH_LABELS[monthStart.getUTCMonth()],
+          value: round4(value),
+        });
+        value -= deltas.get(currencyCode)?.get(key) ?? 0;
+      }
+      return { currencyCode, current, series };
+    });
 
-    return { current, series };
+    return {
+      currencies: withoutEmpty(currencies, (c) =>
+        c.series.every((p) => p.value === 0),
+      ),
+    };
   }
 }

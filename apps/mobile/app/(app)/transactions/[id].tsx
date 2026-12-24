@@ -4,7 +4,7 @@ import { router, useLocalSearchParams } from 'expo-router';
 import { useTranslation } from 'react-i18next';
 import { useDeleteTransaction, useTransaction } from '@/lib/hooks';
 import { fieldDate, money, num } from '@/lib/format';
-import { txnSign, txnTitle } from '@/lib/txn';
+import { txnCurrency, txnSign, txnTitle } from '@/lib/txn';
 import { Page } from '@/components/ui/Page';
 import { Head } from '@/components/ui/Head';
 import { ListBlock } from '@/components/ui/ListBlock';
@@ -87,10 +87,8 @@ export default function TransactionDetailScreen() {
         style={{ fontSize: 44, letterSpacing: -1.3, fontVariant: ['tabular-nums'] }}
       >
         {sign === 0
-          ? money(amount)
-          : sign > 0
-            ? `+ ${money(amount)}`
-            : `− ${money(amount)}`}
+          ? money(amount, txnCurrency(txn))
+          : money(sign * amount, txnCurrency(txn), { sign: true })}
       </Text>
       <Text className="font-sans text-sm text-ink-3 mt-1.5 mb-5">
         {fieldDate(date)} · {time}
@@ -107,7 +105,7 @@ export default function TransactionDetailScreen() {
           <Field
             label={t('add.loan')}
             value={`${t(`add.debt.${txn.loan.direction}.label`)} · ${t('add.remaining', {
-              amount: money(num(txn.loan.remainingAmount)),
+              amount: money(num(txn.loan.remainingAmount), txnCurrency(txn)),
             })}`}
             trailing={<View />}
           />

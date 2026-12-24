@@ -16,7 +16,7 @@ function accountRef(
   name: string,
   overrides: Partial<TransactionAccountRef> = {}
 ): TransactionAccountRef {
-  return { id: `acc-${name}`, name, type: "ASSET", isSystem: false, ...overrides };
+  return { id: `acc-${name}`, name, type: "ASSET", currencyCode: "USD", isSystem: false, ...overrides };
 }
 
 const cash = accountRef("Cash wallet");

@@ -13,6 +13,7 @@
 //             a liability opening (money owed) credits it (−).
 // =============================================================================
 
+import { sumByCurrency, type CurrencyAmount } from "@repo/shared/money";
 import type { Transaction } from "./api/types";
 
 /**
@@ -29,6 +30,18 @@ export function txnSign(t: Transaction): 1 | -1 | 0 {
   if (!debitSystem && creditSystem) return 1;
   if (debitSystem && !creditSystem) return -1;
   return 0;
+}
+
+/** Both legs always share one currency (enforced by the API). */
+export function txnCurrency(t: Transaction): string {
+  return t.debitAccount.currencyCode;
+}
+
+/** Signed totals per currency; transfers count as 0. */
+export function txnTotals(txns: Transaction[]): CurrencyAmount[] {
+  return sumByCurrency(
+    txns.map((t) => ({ currencyCode: txnCurrency(t), amount: txnSign(t) * Number(t.amount) }))
+  );
 }
 
 /** The user's own account involved (the non-system leg); transfers show from → to. */

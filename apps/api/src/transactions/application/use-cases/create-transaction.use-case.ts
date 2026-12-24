@@ -9,6 +9,10 @@ import { findOrCreateSystemAccount } from '../../../accounts/infrastructure/syst
 import { lockUserLedger } from '../../../prisma/lock-user-ledger';
 import { PrismaService } from '../../../prisma/prisma.service';
 import { FindOrCreateContactUseCase } from '../../../contacts/application/use-cases/contact.use-cases';
+import {
+  LOAN_ORIGIN_INCLUDE,
+  loanCurrency,
+} from '../../../contacts/application/loan-currency';
 import { balanceDelta } from '../balance.helpers';
 import type { CreateTransactionDto } from '../dtos/create-transaction.dto';
 
@@ -114,10 +118,22 @@ export class CreateTransactionUseCase {
         where: { id: transaction.id },
         include: {
           debitAccount: {
-            select: { id: true, name: true, type: true, isSystem: true },
+            select: {
+              id: true,
+              name: true,
+              type: true,
+              currencyCode: true,
+              isSystem: true,
+            },
           },
           creditAccount: {
-            select: { id: true, name: true, type: true, isSystem: true },
+            select: {
+              id: true,
+              name: true,
+              type: true,
+              currencyCode: true,
+              isSystem: true,
+            },
           },
           subCategory: { include: { category: true } },
           loan: true,
@@ -197,20 +213,15 @@ export class CreateTransactionUseCase {
     if (dto.loanId) {
       const loan = await tx.loan.findFirst({
         where: { id: dto.loanId, userId, deletedAt: null },
+        include: LOAN_ORIGIN_INCLUDE,
       });
       if (!loan) throw new NotFoundException('Loan not found');
       if (loan.status === 'SETTLED')
         throw new BadRequestException('Loan is already settled');
-      // The loan's currency is its origin transaction's currency
-      const origin = await tx.transaction.findFirst({
-        where: { loanId: loan.id, deletedAt: null },
-        orderBy: { createdAt: 'asc' },
-        select: { debitAccount: { select: { currencyCode: true } } },
-      });
-      const loanCurrency = origin?.debitAccount.currencyCode;
-      if (loanCurrency && loanCurrency !== account.currencyCode) {
+      const currency = loanCurrency(loan);
+      if (currency && currency !== account.currencyCode) {
         throw new BadRequestException(
-          `This loan is in ${loanCurrency}. Settle it with a ${loanCurrency} account`,
+          `This loan is in ${currency}. Settle it with a ${currency} account`,
         );
       }
       if (loan.remainingAmount.lessThan(dto.amount)) {

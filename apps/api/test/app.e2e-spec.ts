@@ -86,8 +86,9 @@ describe('App (e2e)', () => {
       ],
     ).toEqual({ schema: { $ref: '#/components/schemas/NetWorthSummaryDto' } });
     expect(
-      Object.keys(doc.components.schemas.NetWorthSummaryDto.properties ?? {}),
+      Object.keys(doc.components.schemas.CurrencyNetWorthDto.properties ?? {}),
     ).toEqual([
+      'currencyCode',
       'assets',
       'liabilities',
       'inYourAccounts',

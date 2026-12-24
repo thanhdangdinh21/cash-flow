@@ -3,7 +3,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { router } from 'expo-router';
 import { useTranslation } from 'react-i18next';
 import { money, num } from '@/lib/format';
-import { txnAccountLabel, txnIcon, txnSign, txnTitle } from '@/lib/txn';
+import { txnAccountLabel, txnCurrency, txnIcon, txnSign, txnTitle } from '@/lib/txn';
 import type { TransactionData } from '@/lib/types';
 import { CategoryIcon } from '@/components/CategoryIcon';
 import { Row } from '@/components/ui/Row';
@@ -58,7 +58,9 @@ export function TxnRow({
           }`}
           style={{ fontVariant: ['tabular-nums'], letterSpacing: -0.15 }}
         >
-          {sign === 0 ? money(amount) : money(sign * amount, { sign: true })}
+          {sign === 0
+            ? money(amount, txnCurrency(txn))
+            : money(sign * amount, txnCurrency(txn), { sign: true })}
         </Text>
       }
       onPress={() => router.push(`/transactions/${txn.id}`)}

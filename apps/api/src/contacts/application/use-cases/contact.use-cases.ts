@@ -1,16 +1,49 @@
 import { Injectable, NotFoundException } from '@nestjs/common';
 import type { LoanStatus, Prisma } from '@prisma/client';
 import { PrismaService } from '../../../prisma/prisma.service';
+import { LOAN_ORIGIN_INCLUDE, loanCurrency } from '../loan-currency';
 
 @Injectable()
 export class ListContactsUseCase {
   constructor(private readonly prisma: PrismaService) {}
 
-  execute(userId: string) {
-    return this.prisma.contact.findMany({
+  /**
+   * `balances` has one entry per currency still owed: > 0 they owe you, < 0 you
+   * owe them, empty = settled. It comes from the open loans, because the
+   * `contact.balance` column adds all currencies into one number.
+   */
+  async execute(userId: string) {
+    const contacts = await this.prisma.contact.findMany({
       where: { userId, deletedAt: null },
       orderBy: { name: 'asc' },
-      select: { id: true, name: true, balance: true },
+      select: {
+        id: true,
+        name: true,
+        loans: {
+          where: { deletedAt: null, status: 'ACTIVE' },
+          orderBy: { createdAt: 'asc' },
+          include: LOAN_ORIGIN_INCLUDE,
+        },
+      },
+    });
+    return contacts.map(({ id, name, loans }) => {
+      const byCurrency = new Map<string, Prisma.Decimal>();
+      for (const loan of loans) {
+        const currency = loanCurrency(loan);
+        if (!currency) continue;
+        const signed =
+          loan.direction === 'LENT'
+            ? loan.remainingAmount
+            : loan.remainingAmount.negated();
+        byCurrency.set(
+          currency,
+          byCurrency.get(currency)?.plus(signed) ?? signed,
+        );
+      }
+      const balances = [...byCurrency]
+        .filter(([, amount]) => !amount.isZero())
+        .map(([currencyCode, amount]) => ({ currencyCode, amount }));
+      return { id, name, balances };
     });
   }
 }
@@ -47,9 +80,14 @@ export class ListContactLoansUseCase {
       where: { id: contactId, userId, deletedAt: null },
     });
     if (!contact) throw new NotFoundException('Contact not found');
-    return this.prisma.loan.findMany({
+    const loans = await this.prisma.loan.findMany({
       where: { contactId, userId, deletedAt: null, ...(status && { status }) },
       orderBy: { date: 'desc' },
+      include: LOAN_ORIGIN_INCLUDE,
     });
+    return loans.map(({ transactions, ...loan }) => ({
+      ...loan,
+      currencyCode: loanCurrency({ transactions }),
+    }));
   }
 }

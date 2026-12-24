@@ -39,7 +39,7 @@ export default function ReportsPage() {
           }
         >
           {(data) => (
-            <CashflowChart weeks={data.weeks} title={t("web.reports.cashflow.title")} />
+            <CashflowChart currencies={data.currencies} title={t("web.reports.cashflow.title")} />
           )}
         </QueryState>
 

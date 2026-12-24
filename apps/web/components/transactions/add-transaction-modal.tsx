@@ -25,6 +25,7 @@ import { useContactLoans, useContacts } from "@/hooks/use-contacts";
 import { useCreateTransaction } from "@/hooks/use-transactions";
 import { extractErrorMessage } from "@/lib/api/errors";
 import { parseMoneyText, sanitizeMoneyInput } from "@repo/shared/amount";
+import { currencySymbol } from "@repo/shared/money";
 import { money, parseAmountText, toAmount } from "@/lib/format";
 import { cn } from "@/lib/utils";
 import {
@@ -82,7 +83,7 @@ function AddTransactionForm({
   );
   const [debtDir, setDebtDir] = useState<DebtDirection>(settlePrefill?.debtDir ?? "LENT");
   const [amountText, setAmountText] = useState(prefill?.amountText ?? "");
-  const [accountId, setAccountId] = useState(prefill?.accountId ?? "");
+  const [pickedAccountId, setAccountId] = useState(prefill?.accountId ?? "");
   const [counterAccountId, setCounterAccountId] = useState("");
   const [subCategoryId, setSubCategoryId] = useState(prefill?.subCategoryId ?? "");
   const [contactId, setContactId] = useState(settlePrefill?.contactId ?? "");
@@ -113,7 +114,6 @@ function AddTransactionForm({
   const amountOk = !Number.isNaN(amount) && amount > 0;
   const moneyIn = type === "INCOME" || (type === "LOAN" && dir.in);
   const amountColor = moneyIn ? "text-positive" : type === "EXPENSE" ? "text-negative" : "text-ink";
-  const amountPrefix = type === "TRANSFER" ? "$" : moneyIn ? "+ $" : type === "EXPENSE" ? "− $" : "$";
 
   // Shares a react-query cache key with DebtFields's own fetch — no extra request.
   const { data: contactLoans = [] } = useContactLoans(
@@ -123,6 +123,19 @@ function AddTransactionForm({
   const selectedLoan = contactLoans.find(
     (l) => l.id === loanId && l.direction === settleDirectionFor(debtDir)
   );
+
+  // A loan can only be settled from an account in its own currency
+  const accountOptions = selectedLoan?.currencyCode
+    ? walletAccounts.filter((a) => a.currencyCode === selectedLoan.currencyCode)
+    : walletAccounts;
+  const account = accountOptions.find((a) => a.id === pickedAccountId);
+  const accountId = account?.id ?? "";
+  const currencyCode = account?.currencyCode ?? selectedLoan?.currencyCode;
+  const symbol = currencyCode ? currencySymbol(currencyCode) : "";
+  const amountPrefix =
+    type === "TRANSFER" || (type === "LOAN" && !dir.in)
+      ? symbol
+      : `${moneyIn ? "+" : "−"} ${symbol}`;
 
   function validate(): string | null {
     if (!amountOk) return t("add.errors.amount");
@@ -274,7 +287,7 @@ function AddTransactionForm({
                 <SelectContent>
                   {walletAccounts.map((a) => (
                     <SelectItem key={a.id} value={a.id}>
-                      {a.name} · {money(a.currentBalance)}
+                      {a.name} · {money(a.currentBalance, a.currencyCode)}
                     </SelectItem>
                   ))}
                 </SelectContent>
@@ -294,7 +307,7 @@ function AddTransactionForm({
                 <SelectContent>
                   {walletAccounts.map((a) => (
                     <SelectItem key={a.id} value={a.id}>
-                      {a.name} · {money(a.currentBalance)}
+                      {a.name} · {money(a.currentBalance, a.currencyCode)}
                     </SelectItem>
                   ))}
                 </SelectContent>
@@ -309,7 +322,7 @@ function AddTransactionForm({
                 <SelectContent>
                   {walletAccounts.map((a) => (
                     <SelectItem key={a.id} value={a.id}>
-                      {a.name} · {money(a.currentBalance)}
+                      {a.name} · {money(a.currentBalance, a.currencyCode)}
                     </SelectItem>
                   ))}
                 </SelectContent>
@@ -327,7 +340,7 @@ function AddTransactionForm({
                   <SelectValue placeholder={t("add.pickAccount")} />
                 </SelectTrigger>
                 <SelectContent>
-                  {walletAccounts.map((a) => (
+                  {accountOptions.map((a) => (
                     <SelectItem key={a.id} value={a.id}>
                       {a.name}
                     </SelectItem>

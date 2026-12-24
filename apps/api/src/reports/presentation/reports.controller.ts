@@ -44,8 +44,9 @@ export class ReportsController {
 
   @Get('net-worth-summary')
   @ApiOperation({
-    summary: 'In your accounts, net worth, and their parts',
+    summary: 'In your accounts, net worth, and their parts, per currency',
     description:
+      'One entry per currency in `currencies`; currencies are never added together. ' +
       'inYourAccounts = visible ASSET − visible LIABILITY balances (loans ignored: borrowing ' +
       'raises it, lending lowers it). netWorth = all ASSET − all LIABILITY balances, including ' +
       'the hidden loan Receivables (owedToYou) and Payables (youOwe) accounts, so lending or ' +
@@ -61,8 +62,8 @@ export class ReportsController {
   @ApiOperation({
     summary: 'Net worth over time',
     description:
-      '`current` uses the same rule as GET /reports/net-worth-summary; `series` holds ' +
-      'end-of-period values, oldest first.',
+      'One entry per currency. `current` uses the same rule as GET ' +
+      '/reports/net-worth-summary; `series` holds end-of-period values, oldest first.',
   })
   @ApiQuery({
     name: 'period',

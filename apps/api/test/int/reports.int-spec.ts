@@ -6,7 +6,7 @@ import { DeleteTransactionUseCase } from '../../src/transactions/application/use
 import { SpendingByCategoryUseCase } from '../../src/reports/application/use-cases/spending-report.use-cases';
 import { NetWorthReportUseCase } from '../../src/reports/application/use-cases/net-worth-report.use-case';
 import { NetWorthService } from '../../src/reports/application/net-worth.service';
-import { makeTestModule, resetDb, seedUser } from './db';
+import { makeTestModule, only, resetDb, seedUser } from './db';
 
 describe('reports exclude soft-deleted transactions', () => {
   let prisma: PrismaService;
@@ -42,9 +42,9 @@ describe('reports exclude soft-deleted transactions', () => {
       date: today,
     } as any);
 
-    expect((await spending.execute(userId, {})).total).toBe(100);
+    expect(only(await spending.execute(userId, {})).total).toBe(100);
     await del.execute(userId, b!.id);
-    expect((await spending.execute(userId, {})).total).toBe(30);
+    expect(only(await spending.execute(userId, {})).total).toBe(30);
   });
 });
 
@@ -94,7 +94,7 @@ describe('net-worth summary: in your accounts vs net worth', () => {
       loanDirection: 'BORROWED',
       contactName: 'Bob',
     } as any);
-    expect(await netWorth.summary(userId)).toMatchObject({
+    expect(only(await netWorth.summary(userId))).toMatchObject({
       inYourAccounts: 120,
       youOwe: 20,
       netWorth: 100,
@@ -108,7 +108,8 @@ describe('net-worth summary: in your accounts vs net worth', () => {
       loanDirection: 'LENT',
       contactName: 'Alice',
     } as any);
-    expect(await netWorth.summary(userId)).toEqual({
+    expect(only(await netWorth.summary(userId))).toEqual({
+      currencyCode: 'USD',
       assets: 90,
       liabilities: 0,
       inYourAccounts: 90,
@@ -129,7 +130,7 @@ describe('net-worth summary: in your accounts vs net worth', () => {
         currentBalance: 40,
       },
     });
-    expect(await netWorth.summary(userId)).toMatchObject({
+    expect(only(await netWorth.summary(userId))).toMatchObject({
       liabilities: 40,
       inYourAccounts: 60,
       netWorth: 60,
@@ -138,7 +139,8 @@ describe('net-worth summary: in your accounts vs net worth', () => {
 
   it('lending and borrowing leave net worth unchanged and split out the loan balances', async () => {
     const { userId, cashId } = await seedWithIncome(1000);
-    expect(await netWorth.summary(userId)).toEqual({
+    expect(only(await netWorth.summary(userId))).toEqual({
+      currencyCode: 'USD',
       assets: 1000,
       liabilities: 0,
       inYourAccounts: 1000,
@@ -164,8 +166,9 @@ describe('net-worth summary: in your accounts vs net worth', () => {
       contactName: 'Bob',
     } as any);
 
-    const summary = await netWorth.summary(userId);
+    const summary = only(await netWorth.summary(userId));
     expect(summary).toEqual({
+      currencyCode: 'USD',
       assets: 875, // 1000 − 200 lent + 75 borrowed
       liabilities: 0,
       inYourAccounts: 875,
@@ -177,7 +180,7 @@ describe('net-worth summary: in your accounts vs net worth', () => {
     expect(summary.youOwe).toBe(75);
 
     // The net-worth report uses the same calculation for `current`
-    const { current, series } = await report.execute(userId);
+    const { current, series } = only(await report.execute(userId));
     expect(current).toBe(1000);
     expect(series.at(-1)!.value).toBe(1000);
   });
@@ -217,7 +220,7 @@ describe('net-worth summary: in your accounts vs net worth', () => {
       loanId: borrowed!.loanId!,
     } as any);
 
-    const summary = await netWorth.summary(userId);
+    const summary = only(await netWorth.summary(userId));
     expect(summary.owedToYou).toBe(150);
     expect(summary.youOwe).toBe(50);
     expect(summary.owedToYou).toBe(await remaining(lent!.loanId!));
@@ -225,7 +228,7 @@ describe('net-worth summary: in your accounts vs net worth', () => {
     expect(summary.assets).toBe(900); // 875 + 50 − 25
     expect(summary.inYourAccounts).toBe(900);
     expect(summary.netWorth).toBe(1000);
-    expect((await report.execute(userId)).current).toBe(1000);
+    expect(only(await report.execute(userId)).current).toBe(1000);
   });
 
   it('ignores soft-deleted accounts and non-balance-sheet accounts', async () => {
@@ -251,7 +254,7 @@ describe('net-worth summary: in your accounts vs net worth', () => {
       },
     });
 
-    expect(await netWorth.summary(userId)).toMatchObject({
+    expect(only(await netWorth.summary(userId))).toMatchObject({
       inYourAccounts: 1000,
       netWorth: 1000,
     });

@@ -126,11 +126,14 @@ export function DebtFields({
               {contacts.map((c) => (
                 <SelectItem key={c.id} value={c.id}>
                   {c.name}
-                  {toAmount(c.balance) !== 0
-                    ? ` · ${t(toAmount(c.balance) > 0 ? "add.owesYou" : "add.youOwe", {
-                        amount: money(Math.abs(toAmount(c.balance))),
-                      })}`
-                    : ""}
+                  {c.balances
+                    .map(
+                      (b) =>
+                        ` · ${t(toAmount(b.amount) > 0 ? "add.owesYou" : "add.youOwe", {
+                          amount: money(Math.abs(toAmount(b.amount)), b.currencyCode),
+                        })}`
+                    )
+                    .join("")}
                 </SelectItem>
               ))}
               {dir.newDebt && (
@@ -163,7 +166,10 @@ export function DebtFields({
                 ) : (
                   settleLoans.map((l) => (
                     <SelectItem key={l.id} value={l.id}>
-                      {money(l.principal)} · {t("add.remaining", { amount: money(l.remainingAmount) })}
+                      {money(l.principal, l.currencyCode ?? "")} ·{" "}
+                      {t("add.remaining", {
+                        amount: money(l.remainingAmount, l.currencyCode ?? ""),
+                      })}
                     </SelectItem>
                   ))
                 )}
@@ -213,8 +219,11 @@ export function DebtFields({
         <div className="text-xs text-ink-3">
           {t(debtDir === "COLLECTED" ? "add.remainingHintLent" : "add.remainingHintBorrowed", {
             name: selectedContact?.name,
-            total: money(selectedLoan.remainingAmount),
-            left: money(Math.max(0, toAmount(selectedLoan.remainingAmount) - amount)),
+            total: money(selectedLoan.remainingAmount, selectedLoan.currencyCode ?? ""),
+            left: money(
+              Math.max(0, toAmount(selectedLoan.remainingAmount) - amount),
+              selectedLoan.currencyCode ?? ""
+            ),
           })}
         </div>
       )}

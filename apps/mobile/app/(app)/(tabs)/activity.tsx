@@ -2,8 +2,9 @@ import { useMemo, useState } from 'react';
 import { ActivityIndicator, ScrollView, Text, View } from 'react-native';
 import { useTranslation } from 'react-i18next';
 import { useAccounts, useCategories, useTransactions } from '@/lib/hooks';
-import { dayLabel, money, monthYear } from '@/lib/format';
-import { txnSign } from '@/lib/txn';
+import { dayLabel, moneyList, monthYear } from '@/lib/format';
+import type { CurrencyAmount } from '@repo/shared/money';
+import { txnTotals } from '@/lib/txn';
 import type { TransactionData } from '@/lib/types';
 import { Page } from '@/components/ui/Page';
 import { Head } from '@/components/ui/Head';
@@ -14,7 +15,7 @@ import { TxnRow } from '@/components/TxnRow';
 interface DayGroup {
   key: string;
   label: string;
-  total: number;
+  totals: CurrencyAmount[];
   txns: TransactionData[];
 }
 
@@ -22,12 +23,11 @@ function groupByDay(items: TransactionData[]): DayGroup[] {
   const map = new Map<string, DayGroup>();
   for (const txn of items) {
     const key = txn.date.slice(0, 10);
-    const group = map.get(key) ?? { key, label: dayLabel(txn.date), total: 0, txns: [] };
+    const group = map.get(key) ?? { key, label: dayLabel(txn.date), totals: [], txns: [] };
     group.txns.push(txn);
-    group.total += txnSign(txn) * parseFloat(txn.amount);
     map.set(key, group);
   }
-  return [...map.values()];
+  return [...map.values()].map((g) => ({ ...g, totals: txnTotals(g.txns) }));
 }
 
 export default function ActivityScreen() {
@@ -83,12 +83,12 @@ export default function ActivityScreen() {
             eyebrow={group.label}
             trailing={
               <Text
-                className={`font-sans text-[12.5px] ${group.total > 0 ? 'text-positive' : 'text-ink-3'}`}
+                className={`font-sans text-[12.5px] ${
+                  group.totals.every((x) => x.amount > 0) ? 'text-positive' : 'text-ink-3'
+                }`}
                 style={{ fontVariant: ['tabular-nums'] }}
               >
-                {group.total > 0
-                  ? `+ ${money(group.total, { cents: false })}`
-                  : `− ${money(Math.abs(group.total), { cents: false })}`}
+                {moneyList(group.totals, { sign: true, cents: false })}
               </Text>
             }
             className={gi === 0 ? '' : 'mt-4'}

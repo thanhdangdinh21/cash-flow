@@ -40,7 +40,7 @@ export default function DashboardPage() {
             <KpiCards report={report} netWorth={netWorth.data} />
 
             <div className="h-[258px] flex-none">
-              <CashflowChart weeks={report.weeks} />
+              <CashflowChart currencies={report.currencies} />
             </div>
 
             <div className="grid min-h-0 flex-1 grid-cols-1 gap-3.5 lg:grid-cols-[2fr_1fr]">

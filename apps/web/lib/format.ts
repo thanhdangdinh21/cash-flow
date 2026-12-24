@@ -1,22 +1,24 @@
+import { formatMoney, type CurrencyAmount } from "@repo/shared/money";
+import { i18n } from "./i18n";
+
 /**
  * Converts an API decimal string (Prisma Decimal fields serialize as strings,
  * e.g. "25.5") to a number for arithmetic — sums, comparisons, chart values.
  */
 export const toAmount = (v: string | number): number => Number(v);
 
+/** An amount in its own currency, written the way the current UI language does. */
 export function money(
   n: string | number,
+  currencyCode: string,
   opts: { sign?: boolean; cents?: boolean } = {},
 ): string {
-  const { sign = false, cents = true } = opts;
-  const value = toAmount(n);
-  const abs = Math.abs(value);
-  const s = abs.toLocaleString("en-US", {
-    minimumFractionDigits: cents ? 2 : 0,
-    maximumFractionDigits: cents ? 2 : 0,
-  });
-  const prefix = sign ? (value >= 0 ? "+ $" : "− $") : "$";
-  return prefix + s;
+  return formatMoney(n, currencyCode, { ...opts, lang: i18n.language });
+}
+
+/** Per-currency totals on one line: "$10.00 · ₫50,000". */
+export function moneyList(totals: CurrencyAmount[], opts: { sign?: boolean } = {}): string {
+  return totals.map((x) => money(x.amount, x.currencyCode, opts)).join(" · ");
 }
 
 // Date labels follow the UI language (i18next `i18n.language`: "en" | "vi").

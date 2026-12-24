@@ -1,29 +1,21 @@
-import { CURRENCIES } from '@repo/shared/currencies';
+import { formatMoney, type CurrencyAmount } from '@repo/shared/money';
+import { getI18n } from '@/lib/i18n';
 
-const symbolByCode = new Map(CURRENCIES.map((c) => [c.code, c.symbol]));
-
-export function currencySymbol(code?: string): string {
-  return symbolByCode.get(code ?? 'USD') ?? '$';
+/** An amount in its own currency, written the way the current UI language does. */
+export function money(
+  value: number | string,
+  currencyCode: string,
+  opts: { sign?: boolean; cents?: boolean } = {},
+): string {
+  return formatMoney(value, currencyCode, { ...opts, lang: getI18n().language });
 }
 
-export interface MoneyOptions {
-  sign?: boolean; // prefix + / − by the value's sign
-  cents?: boolean; // show 2 decimals (default true)
-  currency?: string; // ISO code, defaults to USD
-}
-
-// Port of the design's money() helper: "− $84.20", "+ $2,480"
-export function money(value: number | string, opts: MoneyOptions = {}): string {
-  const n = typeof value === 'string' ? parseFloat(value || '0') : value;
-  const { sign = false, cents = true, currency } = opts;
-  const abs = Math.abs(n);
-  const s = abs.toLocaleString('en-US', {
-    minimumFractionDigits: cents ? 2 : 0,
-    maximumFractionDigits: cents ? 2 : 0,
-  });
-  const symbol = currencySymbol(currency);
-  const prefix = sign ? (n >= 0 ? `+ ${symbol}` : `− ${symbol}`) : symbol;
-  return prefix + s;
+/** Per-currency totals on one line: "$10.00 · ₫50,000". */
+export function moneyList(
+  totals: CurrencyAmount[],
+  opts: { sign?: boolean; cents?: boolean } = {},
+): string {
+  return totals.map((x) => money(x.amount, x.currencyCode, opts)).join(' · ');
 }
 
 export function num(value: number | string | null | undefined): number {

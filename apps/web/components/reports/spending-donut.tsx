@@ -4,6 +4,7 @@ import { useTranslation } from "react-i18next";
 import { Cell, Pie, PieChart, ResponsiveContainer, Tooltip } from "recharts";
 import type { TooltipContentProps } from "recharts";
 import { MonthPager } from "@/components/transactions/month-pager";
+import { useCurrencyTabs } from "@/components/ui/currency-tabs";
 import { QueryState, SkeletonBlock } from "@/components/ui/query-state";
 import { useSpendingByCategory } from "@/hooks/use-reports";
 import { categoryMeta } from "@/lib/category-icons";
@@ -15,14 +16,18 @@ function tintFor(item: SpendingByCategoryItem): string {
   return item.categoryId ? categoryMeta(item.icon).tint : "var(--ink-3)";
 }
 
-function ChartTooltip({ active, payload }: TooltipContentProps) {
+function ChartTooltip({
+  active,
+  payload,
+  currencyCode,
+}: TooltipContentProps & { currencyCode: string }) {
   if (!active || !payload?.length) return null;
   const item = payload[0]?.payload as SpendingByCategoryItem | undefined;
   if (!item) return null;
   return (
     <div className="rounded-md border border-line bg-surface px-3 py-2 shadow-md">
       <div className="text-xs font-medium text-ink-2">{item.name}</div>
-      <div className="amount text-sm font-semibold text-ink">{money(item.amount)}</div>
+      <div className="amount text-sm font-semibold text-ink">{money(item.amount, currencyCode)}</div>
     </div>
   );
 }
@@ -48,12 +53,14 @@ export function SpendingDonut({
     to: monthEndDate(monthKey),
     direction,
   });
+  const { entry, tabs } = useCurrencyTabs(query.data?.currencies);
 
   return (
     <div className="flex h-full flex-col rounded-lg border border-line bg-surface">
       <div className="flex flex-wrap items-center justify-between gap-2 border-b border-line px-4 py-3">
         <h3 className="text-sm font-semibold text-ink">{t("web.reports.spending.title")}</h3>
         <div className="flex items-center gap-2">
+          {tabs}
           <div className="flex items-center gap-1">
             {(["out", "in"] as const).map((d) => (
               <button
@@ -78,8 +85,8 @@ export function SpendingDonut({
 
       <div className="min-h-0 flex-1 overflow-y-auto p-4">
         <QueryState query={query} skeleton={<SkeletonBlock className="h-full" />}>
-          {(data) =>
-            data.items.length === 0 ? (
+          {() =>
+            !entry ? (
               <div className="flex h-full items-center justify-center text-sm text-ink-3">
                 {t("web.reports.spending.empty")}
               </div>
@@ -89,7 +96,7 @@ export function SpendingDonut({
                   <ResponsiveContainer width="100%" height="100%">
                     <PieChart>
                       <Pie
-                        data={data.items}
+                        data={entry.items}
                         dataKey="amount"
                         nameKey="name"
                         innerRadius={50}
@@ -101,7 +108,7 @@ export function SpendingDonut({
                           if (item.categoryId) onSelectCategory(item.categoryId);
                         }}
                       >
-                        {data.items.map((item) => {
+                        {entry.items.map((item) => {
                           const isSelected = item.categoryId !== null && item.categoryId === selectedCategoryId;
                           return (
                             <Cell
@@ -114,12 +121,12 @@ export function SpendingDonut({
                           );
                         })}
                       </Pie>
-                      <Tooltip content={(props) => <ChartTooltip {...props} />} />
+                      <Tooltip content={(props) => <ChartTooltip {...props} currencyCode={entry.currencyCode} />} />
                     </PieChart>
                   </ResponsiveContainer>
                 </div>
                 <div className="flex min-w-0 flex-1 flex-col gap-1.5">
-                  {data.items.map((item) => (
+                  {entry.items.map((item) => (
                     <button
                       key={item.categoryId ?? "uncategorized"}
                       type="button"
@@ -139,10 +146,10 @@ export function SpendingDonut({
                         {item.categoryId ? item.name : t("web.reports.spending.uncategorized")}
                       </span>
                       <span className="shrink-0 text-[11px] text-ink-3">
-                        {data.total ? Math.round((item.amount / data.total) * 100) : 0}%
+                        {entry.total ? Math.round((item.amount / entry.total) * 100) : 0}%
                       </span>
                       <span className="amount shrink-0 text-xs font-semibold text-ink">
-                        {money(item.amount)}
+                        {money(item.amount, entry.currencyCode)}
                       </span>
                     </button>
                   ))}

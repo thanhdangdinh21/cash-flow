@@ -2,7 +2,7 @@
 
 import { useTranslation } from "react-i18next";
 import { Users } from "lucide-react";
-import { money, toAmount } from "@/lib/format";
+import { ContactBalances } from "@/components/contacts/contact-balances";
 import { cn } from "@/lib/utils";
 import type { Contact } from "@/lib/api/types";
 
@@ -24,7 +24,6 @@ export function ContactsList({
       ) : (
         <ul className="flex flex-col">
           {contacts.map((contact) => {
-            const balance = toAmount(contact.balance);
             return (
               <li key={contact.id} className="border-b border-line last:border-0">
                 <button
@@ -42,23 +41,7 @@ export function ContactsList({
                     {contact.name}
                   </span>
                   <span className="shrink-0 text-right">
-                    <span
-                      className={cn(
-                        "amount block text-sm font-semibold",
-                        balance > 0 && "text-positive",
-                        balance < 0 && "text-negative",
-                        balance === 0 && "text-ink"
-                      )}
-                    >
-                      {money(Math.abs(balance))}
-                    </span>
-                    <span className="block text-[11px] uppercase tracking-wide text-ink-3">
-                      {balance > 0
-                        ? t("contacts.owesYou")
-                        : balance < 0
-                          ? t("contacts.youOwe")
-                          : t("contacts.settled")}
-                    </span>
+                    <ContactBalances balances={contact.balances} />
                   </span>
                 </button>
               </li>
