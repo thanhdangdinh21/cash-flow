@@ -6,6 +6,7 @@ import {
 } from '@nestjs/common';
 import type { Account, AccountType, Prisma } from '@prisma/client';
 import { findOrCreateSystemAccount } from '../../../accounts/infrastructure/system-accounts';
+import { lockUserLedger } from '../../../prisma/lock-user-ledger';
 import { PrismaService } from '../../../prisma/prisma.service';
 import { FindOrCreateContactUseCase } from '../../../contacts/application/use-cases/contact.use-cases';
 import { balanceDelta } from '../balance.helpers';
@@ -19,9 +20,13 @@ export class CreateTransactionUseCase {
   ) {}
 
   async execute(userId: string, dto: CreateTransactionDto) {
-    const account = await this.ownedAccount(userId, dto.accountId);
-
     return this.prisma.$transaction(async (tx) => {
+      await lockUserLedger(tx, userId);
+      const account = await this.ownedAccount(tx, userId, dto.accountId);
+      if (dto.subCategoryId) {
+        await this.assertOwnedSubCategory(tx, userId, dto.subCategoryId);
+      }
+
       const { debitAccount, creditAccount, loanId, contactId } =
         await this.resolveLegs(tx, userId, dto, account);
 
@@ -169,7 +174,7 @@ export class CreateTransactionUseCase {
             'counterAccountId is required for transfers',
           );
         }
-        const to = await this.ownedAccount(userId, dto.counterAccountId);
+        const to = await this.ownedAccount(tx, userId, dto.counterAccountId);
         return {
           debitAccount: to,
           creditAccount: account,
@@ -196,7 +201,19 @@ export class CreateTransactionUseCase {
       if (!loan) throw new NotFoundException('Loan not found');
       if (loan.status === 'SETTLED')
         throw new BadRequestException('Loan is already settled');
-      if (dto.amount > Number(loan.remainingAmount)) {
+      // The loan's currency is its origin transaction's currency
+      const origin = await tx.transaction.findFirst({
+        where: { loanId: loan.id, deletedAt: null },
+        orderBy: { createdAt: 'asc' },
+        select: { debitAccount: { select: { currencyCode: true } } },
+      });
+      const loanCurrency = origin?.debitAccount.currencyCode;
+      if (loanCurrency && loanCurrency !== account.currencyCode) {
+        throw new BadRequestException(
+          `This loan is in ${loanCurrency}. Settle it with a ${loanCurrency} account`,
+        );
+      }
+      if (loan.remainingAmount.lessThan(dto.amount)) {
         throw new BadRequestException(
           'Settlement exceeds the remaining loan balance',
         );
@@ -346,6 +363,12 @@ export class CreateTransactionUseCase {
           'Holding does not belong to either account',
         );
       }
+      const isSale = holding.accountId === creditAccount.id;
+      if (isSale && holding.currentQuantity.lessThan(dto.quantity)) {
+        throw new BadRequestException(
+          `You only have ${holding.currentQuantity.toString()} ${holding.unitName} of ${holding.name}`,
+        );
+      }
       return holding;
     }
     // Commodity rule: a transaction touching an account with holdings must say
@@ -364,13 +387,25 @@ export class CreateTransactionUseCase {
     return null;
   }
 
-  private async ownedAccount(
+  /** Same 404 for "doesn't exist" and "someone else's", so ids can't be probed. */
+  private async assertOwnedSubCategory(
+    tx: Prisma.TransactionClient,
     userId: string,
     id: string,
-    tx?: Prisma.TransactionClient,
   ) {
-    const db = tx ?? this.prisma;
-    const account = await db.account.findFirst({
+    const subCategory = await tx.subCategory.findFirst({
+      where: { id, deletedAt: null, category: { userId, deletedAt: null } },
+      select: { id: true },
+    });
+    if (!subCategory) throw new NotFoundException('Subcategory not found');
+  }
+
+  private async ownedAccount(
+    tx: Prisma.TransactionClient,
+    userId: string,
+    id: string,
+  ) {
+    const account = await tx.account.findFirst({
       where: { id, deletedAt: null },
     });
     if (!account) throw new NotFoundException('Account not found');

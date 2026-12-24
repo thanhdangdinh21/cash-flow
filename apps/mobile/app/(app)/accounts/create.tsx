@@ -4,6 +4,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { router } from 'expo-router';
 import { useMutation } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
+import { parseMoneyText } from '@repo/shared/amount';
 import { CURRENCIES } from '@repo/shared/currencies';
 import { api } from '@/lib/api';
 import { useMoneyInvalidation } from '@/lib/hooks';
@@ -39,7 +40,7 @@ export default function CreateAccountScreen() {
         currencyCode,
         initialBalance:
           initialBalance && (type === 'ASSET' || type === 'LIABILITY')
-            ? parseFloat(initialBalance)
+            ? parseMoneyText(initialBalance)
             : undefined,
         holdings:
           commodity && type === 'ASSET'
@@ -57,6 +58,10 @@ export default function CreateAccountScreen() {
   function handleSubmit() {
     if (!name.trim()) {
       Alert.alert(t('common.error'), t('accounts.nameRequired'));
+      return;
+    }
+    if (Number.isNaN(parseMoneyText(initialBalance))) {
+      Alert.alert(t('common.error'), t('add.errors.amount'));
       return;
     }
     createMutation.mutate();

@@ -1,4 +1,4 @@
-import { IsIn, IsOptional } from 'class-validator';
+import { IsBoolean, IsIn, IsOptional } from 'class-validator';
 import type { Locale } from '@repo/shared/i18n';
 
 // Mirrors supportedLocales in @repo/shared/src/i18n.ts. Inlined as a value
@@ -10,4 +10,8 @@ export class UpdateUserDto {
   @IsOptional()
   @IsIn([...supportedLocales])
   language?: string;
+
+  @IsOptional()
+  @IsBoolean()
+  notificationsOn?: boolean;
 }

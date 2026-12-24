@@ -1,4 +1,5 @@
 import { Injectable } from '@nestjs/common';
+import { lockUserLedger } from '../../prisma/lock-user-ledger';
 import { PrismaService } from '../../prisma/prisma.service';
 import type {
   IAccountRepository,
@@ -30,6 +31,7 @@ export class AccountRepository implements IAccountRepository {
 
   async create(data: CreateAccountWithHoldingsData): Promise<AccountEntity> {
     return this.prisma.$transaction(async (tx) => {
+      await lockUserLedger(tx, data.ownerId);
       const account = await tx.account.create({
         data: {
           ownerId: data.ownerId,

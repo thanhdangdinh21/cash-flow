@@ -24,7 +24,8 @@ import { useCategories } from "@/hooks/use-categories";
 import { useContactLoans, useContacts } from "@/hooks/use-contacts";
 import { useCreateTransaction } from "@/hooks/use-transactions";
 import { extractErrorMessage } from "@/lib/api/errors";
-import { money, parseAmountText, sanitizeAmountInput, toAmount } from "@/lib/format";
+import { parseMoneyText, sanitizeMoneyInput } from "@repo/shared/amount";
+import { money, parseAmountText, toAmount } from "@/lib/format";
 import { cn } from "@/lib/utils";
 import {
   DebtFields,
@@ -108,7 +109,7 @@ function AddTransactionForm({
   );
 
   const dir = debtDirMeta(debtDir);
-  const amount = parseAmountText(amountText);
+  const amount = parseMoneyText(amountText);
   const amountOk = !Number.isNaN(amount) && amount > 0;
   const moneyIn = type === "INCOME" || (type === "LOAN" && dir.in);
   const amountColor = moneyIn ? "text-positive" : type === "EXPENSE" ? "text-negative" : "text-ink";
@@ -223,7 +224,7 @@ function AddTransactionForm({
           <input
             autoFocus
             value={amountText}
-            onChange={(e) => setAmountText(sanitizeAmountInput(e.target.value))}
+            onChange={(e) => setAmountText(sanitizeMoneyInput(e.target.value))}
             onKeyDown={(e) => {
               if (e.key === "Enter") handleSave();
             }}

@@ -42,7 +42,14 @@ export class NetWorthReportUseCase {
       this.netWorth.summary(userId),
       this.prisma.journalEntry.findMany({
         where: {
-          account: { ownerId: userId, type: { in: ['ASSET', 'LIABILITY'] } },
+          // Same accounts as NetWorthService. `current` leaves deleted accounts
+          // out, so replaying their entries would shift every past month.
+          account: {
+            ownerId: userId,
+            type: { in: ['ASSET', 'LIABILITY'] },
+            isActive: true,
+            deletedAt: null,
+          },
           transaction: { date: { gte: boundaries[0] } },
           deletedAt: null,
         },
