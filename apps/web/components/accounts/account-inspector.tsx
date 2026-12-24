@@ -24,7 +24,7 @@ import {
 } from "@/hooks/use-accounts";
 import { useTransactions } from "@/hooks/use-transactions";
 import { dayLabel, money, toAmount } from "@/lib/format";
-import { txnAccountLabel, txnSign, txnTitle } from "@/lib/txn";
+import { txnAccountLabel, txnCurrency, txnSign, txnTitle } from "@/lib/txn";
 import { useTxnTitleLabels } from "@/lib/use-txn-labels";
 import { cn } from "@/lib/utils";
 import type { AccountDetail } from "@/lib/api/types";
@@ -79,8 +79,8 @@ function HoldingsSection({ account }: { account: AccountDetail }) {
                 {qty} {h.unitName}
               </div>
               <div className="mt-1 text-xs text-ink-3">
-                {t("accounts.detail.totalCost")}: {money(cost)} · {t("accounts.detail.avgUnitPrice")}:{" "}
-                {money(avg)} / {h.unitName}
+                {t("accounts.detail.totalCost")}: {money(cost, account.currencyCode)} · {t("accounts.detail.avgUnitPrice")}:{" "}
+                {money(avg, account.currencyCode)} / {h.unitName}
               </div>
             </div>
           );
@@ -161,10 +161,10 @@ function HoldingsSection({ account }: { account: AccountDetail }) {
                   </div>
                   <div className="text-xs text-ink-3">
                     {holding && account.holdings.length > 1 ? `${holding.name} · ` : ""}
-                    {dayLabel(lot.transaction.date, i18n.language)} · {money(unit)}
+                    {dayLabel(lot.transaction.date, i18n.language)} · {money(unit, account.currencyCode)}
                   </div>
                 </div>
-                <span className="amount font-semibold text-ink">− {money(amount)}</span>
+                <span className="amount font-semibold text-ink">− {money(amount, account.currencyCode)}</span>
               </div>
             );
           })
@@ -216,7 +216,7 @@ function TransactionHistory({ accountId }: { accountId: string }) {
                       sign === 0 && "text-ink"
                     )}
                   >
-                    {money(sign === 0 ? toAmount(txn.amount) : sign * toAmount(txn.amount), {
+                    {money(sign === 0 ? toAmount(txn.amount) : sign * toAmount(txn.amount), txnCurrency(txn), {
                       sign: sign !== 0,
                     })}
                   </span>
@@ -335,19 +335,19 @@ export function AccountInspector({
               {!isCommodity && (
                 <>
                   <div className="amount text-[26px] font-semibold text-ink">
-                    {money(account.currentBalance)}
+                    {money(account.currentBalance, account.currencyCode)}
                   </div>
                   <div className="flex gap-4">
                     <div className="flex-1 rounded-md bg-paper-2 px-3 py-2.5">
                       <div className="text-xs text-ink-3">{t("accounts.detail.in")}</div>
                       <div className="amount text-sm font-semibold text-positive">
-                        + {money(account.monthIn)}
+                        + {money(account.monthIn, account.currencyCode)}
                       </div>
                     </div>
                     <div className="flex-1 rounded-md bg-paper-2 px-3 py-2.5">
                       <div className="text-xs text-ink-3">{t("accounts.detail.out")}</div>
                       <div className="amount text-sm font-semibold text-negative">
-                        − {money(account.monthOut)}
+                        − {money(account.monthOut, account.currencyCode)}
                       </div>
                     </div>
                   </div>

@@ -41,3 +41,9 @@ export async function seedUser(prisma: PrismaService, currency = 'USD') {
   });
   return { userId: user.id, cashId: cash.id };
 }
+
+// Reports return one entry per currency. For tests that use a single one.
+export function only<T>(report: { currencies: T[] }): T {
+  expect(report.currencies).toHaveLength(1);
+  return report.currencies[0];
+}

@@ -18,7 +18,7 @@ import { NetWorthService } from '../../src/reports/application/net-worth.service
 import { NetWorthReportUseCase } from '../../src/reports/application/use-cases/net-worth-report.use-case';
 import { HomeReportUseCase } from '../../src/reports/application/use-cases/home-report.use-case';
 import { SpendingByCategoryUseCase } from '../../src/reports/application/use-cases/spending-report.use-cases';
-import { makeTestModule, resetDb } from './db';
+import { makeTestModule, only, resetDb } from './db';
 
 const BACKFILL_SQL = readFileSync(
   resolve(
@@ -147,7 +147,7 @@ describe('opening balances (issue #7)', () => {
       'OPENING_BALANCE',
     ]);
 
-    expect(await netWorth.summary(userId)).toMatchObject({
+    expect(only(await netWorth.summary(userId))).toMatchObject({
       assets: 1000,
       inYourAccounts: 1000,
       netWorth: 1000,
@@ -182,7 +182,7 @@ describe('opening balances (issue #7)', () => {
       excludeFromReports: true,
     });
 
-    expect(await netWorth.summary(userId)).toMatchObject({
+    expect(only(await netWorth.summary(userId))).toMatchObject({
       assets: 1000,
       liabilities: 300,
       inYourAccounts: 700,
@@ -262,12 +262,15 @@ describe('opening balances (issue #7)', () => {
       initialBalance: 200,
     });
 
-    expect((await spending.execute(userId, {})).total).toBe(0);
-    expect((await spending.execute(userId, { direction: 'in' })).total).toBe(0);
-    const h = await home.execute(userId);
+    expect((await spending.execute(userId, {})).currencies).toEqual([]);
+    expect(
+      (await spending.execute(userId, { direction: 'in' })).currencies,
+    ).toEqual([]);
+    const { recent, ...totals } = await home.execute(userId);
+    const h = only(totals);
     expect(h).toMatchObject({ monthIncome: 0, monthSpent: 0, net: 0 });
     expect(h.totalAssets).toBe(1000);
-    expect(h.recent.map((t) => t.transactionType)).toEqual([
+    expect(recent.map((t) => t.transactionType)).toEqual([
       'OPENING_BALANCE',
       'OPENING_BALANCE',
     ]);
@@ -282,7 +285,7 @@ describe('opening balances (issue #7)', () => {
       amount: 40,
       date: new Date().toISOString().slice(0, 10),
     });
-    expect((await spending.execute(userId, {})).total).toBe(40);
+    expect(only(await spending.execute(userId, {})).total).toBe(40);
     expect((await detail.execute(userId, account.id)).monthOut).toBe(40);
     expect(await balance(account.id)).toBe(960);
   });
@@ -295,7 +298,7 @@ describe('opening balances (issue #7)', () => {
       currencyCode: 'USD',
       initialBalance: 1000,
     });
-    const { current, series } = await netWorthReport.execute(userId);
+    const { current, series } = only(await netWorthReport.execute(userId));
     expect(current).toBe(1000);
     expect(series.at(-1)!.value).toBe(1000);
     expect(series.slice(0, -1).every((p) => p.value === 0)).toBe(true);
@@ -322,7 +325,7 @@ describe('opening balances (issue #7)', () => {
     expect(
       (await listTxns.execute(userId, { accountId: card.id })).items,
     ).toHaveLength(0);
-    expect((await netWorth.summary(userId)).netWorth).toBe(0);
+    expect(only(await netWorth.summary(userId)).netWorth).toBe(0);
     await expectBalancedJournal();
   });
 
@@ -462,10 +465,15 @@ describe('opening balances (issue #7)', () => {
       await runBackfill();
       await check();
 
-      // Net worth (USD + VND summed, as the service does) and its history:
-      // the backfilled openings land two months back, not earlier
-      const { series } = await netWorthReport.execute(userId);
-      const expected = 900 - 400 + 50000 + 25;
+      // Net worth history, per currency: the backfilled openings land two
+      // months back, not earlier
+      const { currencies } = await netWorthReport.execute(userId);
+      expect(currencies.map((c) => [c.currencyCode, c.current])).toEqual([
+        ['USD', 525],
+        ['VND', 50000],
+      ]);
+      const { series } = currencies[0];
+      const expected = 900 - 400 + 25;
       expect(series.at(-1)!.value).toBe(expected);
       // End of last month and the month before: only the backfilled
       // savings (+1000) and card (−400) openings existed

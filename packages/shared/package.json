@@ -5,6 +5,7 @@
   "exports": {
     "./amount": "./src/amount.ts",
     "./currencies": "./src/currencies.ts",
+    "./money": "./src/money.ts",
     "./i18n": "./src/i18n.ts"
   },
   "devDependencies": {

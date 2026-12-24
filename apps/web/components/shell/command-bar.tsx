@@ -128,7 +128,7 @@ export function CommandBar({ open, onClose }: { open: boolean; onClose: () => vo
           toast.success(
             t("web.commandBar.added", {
               type: typeLabel,
-              amount: money(parsed.income ? parsed.amount : -parsed.amount, { sign: true }),
+              amount: money(parsed.income ? parsed.amount : -parsed.amount, parsed.currencyCode, { sign: true }),
             })
           );
           reset();
@@ -188,7 +188,7 @@ export function CommandBar({ open, onClose }: { open: boolean; onClose: () => vo
                   parsed.income ? "text-positive" : "text-negative"
                 )}
               >
-                {money(parsed.income ? parsed.amount : -parsed.amount, { sign: true })}
+                {money(parsed.income ? parsed.amount : -parsed.amount, parsed.currencyCode, { sign: true })}
               </span>
               <CommandShortcut>⏎</CommandShortcut>
             </CommandItem>

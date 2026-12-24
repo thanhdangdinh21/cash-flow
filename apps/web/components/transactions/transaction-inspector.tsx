@@ -13,7 +13,7 @@ import { useTranslation } from "react-i18next";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { money, shortDate, toAmount } from "@/lib/format";
-import { txnAccountLabel, txnSign, txnTitle } from "@/lib/txn";
+import { txnAccountLabel, txnCurrency, txnSign, txnTitle } from "@/lib/txn";
 import { useTxnCaption, useTxnTitleLabels } from "@/lib/use-txn-labels";
 import { cn } from "@/lib/utils";
 import { isFullLoan, type Transaction, type TransactionType } from "@/lib/api/types";
@@ -75,7 +75,7 @@ export function TransactionInspector({
       </div>
 
       <div className="amount my-4 text-[26px] font-semibold text-ink">
-        {money(sign === 0 ? toAmount(transaction.amount) : sign * toAmount(transaction.amount), {
+        {money(sign === 0 ? toAmount(transaction.amount) : sign * toAmount(transaction.amount), txnCurrency(transaction), {
           sign: sign !== 0,
         })}
       </div>
@@ -95,7 +95,7 @@ export function TransactionInspector({
         {loan && isFullLoan(loan) && (
           <Field
             label={t("web.transactions.inspector.loanRemaining")}
-            value={money(loan.remainingAmount)}
+            value={money(loan.remainingAmount, txnCurrency(transaction))}
           />
         )}
         <Field

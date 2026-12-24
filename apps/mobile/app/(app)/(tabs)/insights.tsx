@@ -11,6 +11,7 @@ import { Eyebrow } from '@/components/ui/Eyebrow';
 import { ListBlock } from '@/components/ui/ListBlock';
 import { Row } from '@/components/ui/Row';
 import { Tile } from '@/components/ui/Tile';
+import { useCurrencyTabs } from '@/components/ui/CurrencyTabs';
 import { Segs } from '@/components/ui/Segs';
 import { LineChart } from '@/components/charts/LineChart';
 import { GhostChart } from '@/components/charts/GhostChart';
@@ -25,11 +26,13 @@ export default function InsightsScreen() {
   const { data: accounts = [] } = useAccounts();
 
   const assets = accounts.filter((a) => a.type === 'ASSET').slice(0, 4);
-  const series = report?.series ?? [];
+  const { entry, tabs } = useCurrencyTabs(report?.currencies);
+  const series = entry?.series ?? [];
   const monthDelta =
     series.length >= 2 ? series[series.length - 1].value - series[series.length - 2].value : 0;
   // First run — nothing to report yet (seeded accounts arrive empty)
-  const isFirstRun = !!report && report.current === 0 && series.every((p) => p.value === 0);
+  const isFirstRun = !!report &&
+    report.currencies.every((c) => c.current === 0 && c.series.every((p) => p.value === 0));
 
   return (
     <Page>
@@ -54,9 +57,10 @@ export default function InsightsScreen() {
           <ActivityIndicator color="#181712" />
         </View>
       ) : isFirstRun ? (
-        <InsightsEmpty />
-      ) : (
+        <InsightsEmpty currencyCode={entry?.currencyCode ?? 'USD'} />
+      ) : !entry ? null : (
         <>
+          {tabs}
           {/* Net worth hero */}
           <View className="mb-2">
             <Eyebrow className="mb-2">{t('insights.netWorth')}</Eyebrow>
@@ -64,7 +68,7 @@ export default function InsightsScreen() {
               className="font-sans-semibold text-ink"
               style={{ fontSize: 44, letterSpacing: -1.3, fontVariant: ['tabular-nums'] }}
             >
-              {money(report.current)}
+              {money(entry.current, entry.currencyCode)}
             </Text>
             <View className="flex-row items-center gap-2 mt-2.5 mb-4">
               <View
@@ -83,7 +87,7 @@ export default function InsightsScreen() {
                   }`}
                   style={{ fontVariant: ['tabular-nums'] }}
                 >
-                  {monthDelta >= 0 ? '+' : '−'} {money(Math.abs(monthDelta), { cents: false })}{' '}
+                  {money(monthDelta, entry.currencyCode, { sign: true, cents: false })}{' '}
                   {t('insights.thisMonth')}
                 </Text>
               </View>
@@ -127,7 +131,7 @@ export default function InsightsScreen() {
                     className="font-sans-semibold text-[15px] text-ink"
                     style={{ fontVariant: ['tabular-nums'], letterSpacing: -0.15 }}
                   >
-                    {money(num(a.currentBalance), { currency: a.currencyCode })}
+                    {money(num(a.currentBalance), a.currencyCode)}
                   </Text>
                 }
                 onPress={() => router.push(`/accounts/${a.id}`)}
@@ -141,7 +145,7 @@ export default function InsightsScreen() {
 }
 
 // First-run empty state — muted $0 net worth, ghost 6-month chart, add-account row
-function InsightsEmpty() {
+function InsightsEmpty({ currencyCode }: { currencyCode: string }) {
   const { t } = useTranslation();
   const now = new Date();
   const monthLabels = Array.from(
@@ -158,7 +162,7 @@ function InsightsEmpty() {
           className="font-sans-semibold text-ink-3"
           style={{ fontSize: 44, letterSpacing: -1.3, fontVariant: ['tabular-nums'] }}
         >
-          {money(0)}
+          {money(0, currencyCode)}
         </Text>
         <Text className="font-sans text-[13.5px] text-ink-3 mt-2.5 mb-4">
           {t('insights.emptyHero')}

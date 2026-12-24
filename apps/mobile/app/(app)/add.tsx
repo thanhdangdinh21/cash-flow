@@ -21,7 +21,8 @@ import {
   useMoneyInvalidation,
 } from '@/lib/hooks';
 import { parseMoneyText } from '@repo/shared/amount';
-import { currencySymbol, fieldDate, money, num } from '@/lib/format';
+import { currencySymbol } from '@repo/shared/money';
+import { fieldDate, money, num } from '@/lib/format';
 import type {
   AccountData,
   CategoryData,
@@ -87,10 +88,17 @@ export default function AddTransactionScreen() {
     () => accounts.filter((a) => a.type === 'ASSET' || a.type === 'LIABILITY'),
     [accounts],
   );
-  const defaultAccount = walletAccounts[0] ?? null;
-  const fromAccount = account ?? defaultAccount;
-  const currency = fromAccount?.currencyCode;
-  const symbol = currencySymbol(currency);
+  // A loan can only be settled from an account in its own currency
+  const loanCurrency = type === 'LOAN' && !dir.newDebt ? loan?.currencyCode : undefined;
+  const accountOptions = loanCurrency
+    ? walletAccounts.filter((a) => a.currencyCode === loanCurrency)
+    : walletAccounts;
+  const fromAccount =
+    account && accountOptions.some((a) => a.id === account.id)
+      ? account
+      : (accountOptions[0] ?? null);
+  const currency = fromAccount?.currencyCode ?? loanCurrency;
+  const symbol = currency ? currencySymbol(currency) : '';
 
   const scopedCategories = useMemo(
     () =>
@@ -286,7 +294,7 @@ export default function AddTransactionScreen() {
             label={t('add.fromAccount')}
             value={
               fromAccount
-                ? `${fromAccount.name} · ${money(num(fromAccount.currentBalance), { currency: fromAccount.currencyCode })}`
+                ? `${fromAccount.name} · ${money(num(fromAccount.currentBalance), fromAccount.currencyCode)}`
                 : undefined
             }
             placeholder={t('add.pickAccount')}
@@ -310,7 +318,7 @@ export default function AddTransactionScreen() {
             label={t('add.toAccount')}
             value={
               counterAccount
-                ? `${counterAccount.name} · ${money(num(counterAccount.currentBalance), { currency: counterAccount.currencyCode })}`
+                ? `${counterAccount.name} · ${money(num(counterAccount.currentBalance), counterAccount.currencyCode)}`
                 : undefined
             }
             placeholder={t('add.pickAccount')}
@@ -379,8 +387,8 @@ export default function AddTransactionScreen() {
               label={t('add.loan')}
               value={
                 loan
-                  ? `${money(num(loan.principal), { currency })} · ${t('add.remaining', {
-                      amount: money(num(loan.remainingAmount), { currency }),
+                  ? `${money(num(loan.principal), loan.currencyCode)} · ${t('add.remaining', {
+                      amount: money(num(loan.remainingAmount), loan.currencyCode),
                     })}`
                   : undefined
               }
@@ -414,8 +422,8 @@ export default function AddTransactionScreen() {
             <Text className="font-sans text-[12.5px] text-ink-3 pt-2.5">
               {t(debtDir === 'COLLECTED' ? 'add.remainingHintLent' : 'add.remainingHintBorrowed', {
                 name: contact?.name,
-                total: money(num(loan.remainingAmount), { currency }),
-                left: money(Math.max(0, num(loan.remainingAmount) - amountNum), { currency }),
+                total: money(num(loan.remainingAmount), loan.currencyCode),
+                left: money(Math.max(0, num(loan.remainingAmount) - amountNum), loan.currencyCode),
               })}
             </Text>
           ) : null}
@@ -455,7 +463,7 @@ export default function AddTransactionScreen() {
         onClose={() => setPicker(null)}
         title={picker === 'counterAccount' ? t('add.toAccount') : t('add.pickAccount')}
       >
-        {walletAccounts.map((a, i) => (
+        {(picker === 'counterAccount' ? walletAccounts : accountOptions).map((a, i) => (
           <Row
             key={a.id}
             first={i === 0}
@@ -464,7 +472,7 @@ export default function AddTransactionScreen() {
             sub={t(`accounts.type.${a.type}`)}
             trailing={
               <Text className="font-sans text-sm text-ink-3" style={{ fontVariant: ['tabular-nums'] }}>
-                {money(num(a.currentBalance), { cents: false, currency: a.currencyCode })}
+                {money(num(a.currentBalance), a.currencyCode, { cents: false })}
               </Text>
             }
             onPress={() => {
@@ -533,11 +541,13 @@ export default function AddTransactionScreen() {
             tile={<Tile icon="person-outline" />}
             title={c.name}
             sub={
-              num(c.balance) !== 0
-                ? t(num(c.balance) > 0 ? 'add.owesYou' : 'add.youOwe', {
-                    amount: money(Math.abs(num(c.balance)), { cents: false, currency }),
-                  })
-                : undefined
+              c.balances
+                .map((b) =>
+                  t(num(b.amount) > 0 ? 'add.owesYou' : 'add.youOwe', {
+                    amount: money(Math.abs(num(b.amount)), b.currencyCode, { cents: false }),
+                  }),
+                )
+                .join(' · ') || undefined
             }
             onPress={() => {
               setContact(c);
@@ -577,11 +587,11 @@ export default function AddTransactionScreen() {
               key={l.id}
               first={i === 0}
               tile={<Tile icon="people-outline" />}
-              title={money(num(l.principal), { currency })}
+              title={money(num(l.principal), l.currencyCode)}
               sub={`${fieldDate(new Date(l.date))}${l.interestRate ? ` · ${num(l.interestRate)}% ${l.interestPeriod}` : ''}`}
               trailing={
                 <Text className="font-sans text-sm text-ink-3" style={{ fontVariant: ['tabular-nums'] }}>
-                  {t('add.remaining', { amount: money(num(l.remainingAmount), { currency }) })}
+                  {t('add.remaining', { amount: money(num(l.remainingAmount), l.currencyCode) })}
                 </Text>
               }
               onPress={() => {

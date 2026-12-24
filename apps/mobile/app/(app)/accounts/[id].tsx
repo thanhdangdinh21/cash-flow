@@ -40,11 +40,11 @@ function CommodityDetail({ account }: { account: AccountDetailData }) {
       <Text className="font-sans text-sm text-ink-3 mb-5">{t('accounts.detail.totalQty')}</Text>
 
       <View className="bg-paper-2 rounded-xl px-4 py-4 flex-row gap-4 mb-6">
-        <Stat label={t('accounts.detail.totalCost')} value={money(cost, { currency })} />
+        <Stat label={t('accounts.detail.totalCost')} value={money(cost, currency)} />
         <StatDivider />
         <Stat
           label={t('accounts.detail.avgUnitPrice')}
-          value={`${money(avg, { currency })} / ${holding.unitName}`}
+          value={`${money(avg, currency)} / ${holding.unitName}`}
         />
       </View>
 
@@ -61,13 +61,13 @@ function CommodityDetail({ account }: { account: AccountDetailData }) {
                 first={i === 0}
                 tile={<Tile icon="locate-outline" />}
                 title={`+ ${num(l.quantity!)} ${holding.unitName}`}
-                sub={`${MONTHS[d.getMonth()]} ${d.getDate()} · ${money(unit, { currency })} / ${holding.unitName}`}
+                sub={`${MONTHS[d.getMonth()]} ${d.getDate()} · ${money(unit, currency)} / ${holding.unitName}`}
                 trailing={
                   <Text
                     className="font-sans-semibold text-[15px] text-ink"
                     style={{ fontVariant: ['tabular-nums'] }}
                   >
-                    − {money(num(l.amount), { currency })}
+                    − {money(num(l.amount), currency)}
                   </Text>
                 }
               />
@@ -127,18 +127,18 @@ export default function AccountDetailScreen() {
             className="font-sans-semibold text-ink mb-3"
             style={{ fontSize: 44, letterSpacing: -1.3, fontVariant: ['tabular-nums'] }}
           >
-            {money(num(account.currentBalance), { currency })}
+            {money(num(account.currentBalance), currency)}
           </Text>
           <View className="flex-row gap-4 mb-6">
             <Stat
               label={`${t('accounts.detail.in')} · ${monthName}`}
-              value={`+ ${money(account.monthIn, { cents: false, currency })}`}
+              value={`+ ${money(account.monthIn, currency, { cents: false })}`}
               tone="pos"
             />
             <StatDivider />
             <Stat
               label={`${t('accounts.detail.out')} · ${monthName}`}
-              value={`− ${money(account.monthOut, { cents: false, currency })}`}
+              value={`− ${money(account.monthOut, currency, { cents: false })}`}
               tone="neg"
             />
           </View>

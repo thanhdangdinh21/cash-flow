@@ -7,10 +7,11 @@ import { Badge } from "@/components/ui/badge";
 import { SkeletonBlock } from "@/components/ui/query-state";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { useNetWorthSummary } from "@/hooks/use-reports";
-import { money, toAmount } from "@/lib/format";
+import { sumByCurrency } from "@repo/shared/money";
+import { money, moneyList, toAmount } from "@/lib/format";
 import { owedLine } from "@/lib/net-worth";
 import { cn } from "@/lib/utils";
-import type { Account, AccountType } from "@/lib/api/types";
+import type { Account, AccountType, CurrencyNetWorth } from "@/lib/api/types";
 
 const TYPE_ORDER: AccountType[] = ["ASSET", "LIABILITY", "INCOME", "EXPENSE", "EQUITY"];
 
@@ -25,6 +26,49 @@ const TYPE_ICON: Record<AccountType, LucideIcon> = {
 function accountIcon(account: Account): LucideIcon {
   if (account.holdings && account.holdings.length > 0) return Gem;
   return TYPE_ICON[account.type];
+}
+
+function CurrencyFigures({ figures }: { figures: CurrencyNetWorth }) {
+  const { t } = useTranslation();
+  const { currencyCode, inYourAccounts, netWorth, assets, liabilities } = figures;
+  const owed = owedLine(figures, t);
+  const parts = [
+    { label: t("web.accounts.netWorth"), value: netWorth, negative: netWorth < 0 },
+    { label: t("accounts.group.ASSET"), value: assets, negative: false },
+    { label: t("accounts.group.LIABILITY"), value: liabilities, negative: true },
+  ];
+
+  return (
+    <div className="flex flex-wrap items-baseline gap-6 border-b border-line py-4 last:border-b-0">
+      <div>
+        <span className="eyebrow">{t("web.accounts.inYourAccounts")}</span>
+        <div
+          className={cn(
+            "amount mt-1 text-[26px] font-semibold",
+            inYourAccounts < 0 ? "text-negative" : "text-ink"
+          )}
+        >
+          {money(inYourAccounts, currencyCode)}
+        </div>
+        {owed && <div className="mt-1 text-xs text-ink-3">{owed}</div>}
+      </div>
+      <div className="ml-auto flex gap-6 text-right">
+        {parts.map((part) => (
+          <div key={part.label}>
+            <span className="eyebrow">{part.label}</span>
+            <div
+              className={cn(
+                "amount mt-1 text-sm font-semibold",
+                part.negative ? "text-negative" : "text-ink"
+              )}
+            >
+              {money(part.value, currencyCode)}
+            </div>
+          </div>
+        ))}
+      </div>
+    </div>
+  );
 }
 
 export function AccountsTable({
@@ -51,52 +95,19 @@ export function AccountsTable({
   // ignores loans; net worth adds what contacts owe you and subtracts what you
   // owe them (hidden system accounts), which the owed line spells out.
   const summary = useNetWorthSummary().data;
-  const owed = summary ? owedLine(summary, t) : null;
 
   return (
     <div className="flex min-h-0 flex-1 flex-col overflow-y-auto rounded-lg border border-line bg-surface">
-      <div className="flex flex-wrap items-baseline gap-6 border-b border-line px-5 py-4">
-        <div>
-          <span className="eyebrow">{t("web.accounts.inYourAccounts")}</span>
-          {summary ? (
-            <div
-              className={cn(
-                "amount mt-1 text-[26px] font-semibold",
-                summary.inYourAccounts < 0 ? "text-negative" : "text-ink"
-              )}
-            >
-              {money(summary.inYourAccounts, { sign: summary.inYourAccounts < 0 })}
-            </div>
-          ) : (
+      {/* One row per currency: amounts in different currencies are never added */}
+      <div className="border-b border-line px-5">
+        {summary ? (
+          summary.currencies.map((c) => <CurrencyFigures key={c.currencyCode} figures={c} />)
+        ) : (
+          <div className="py-4">
+            <span className="eyebrow">{t("web.accounts.inYourAccounts")}</span>
             <SkeletonBlock className="mt-1 h-[34px] w-40" />
-          )}
-          {owed && <div className="mt-1 text-xs text-ink-3">{owed}</div>}
-        </div>
-        <div className="ml-auto flex gap-6 text-right">
-          <div>
-            <span className="eyebrow">{t("web.accounts.netWorth")}</span>
-            <div
-              className={cn(
-                "amount mt-1 text-sm font-semibold",
-                summary && summary.netWorth < 0 ? "text-negative" : "text-ink"
-              )}
-            >
-              {summary ? money(summary.netWorth, { sign: summary.netWorth < 0 }) : "—"}
-            </div>
           </div>
-          <div>
-            <span className="eyebrow">{t("accounts.group.ASSET")}</span>
-            <div className="amount mt-1 text-sm font-semibold text-ink">
-              {summary ? money(summary.assets) : "—"}
-            </div>
-          </div>
-          <div>
-            <span className="eyebrow">{t("accounts.group.LIABILITY")}</span>
-            <div className="amount mt-1 text-sm font-semibold text-negative">
-              {summary ? money(summary.liabilities) : "—"}
-            </div>
-          </div>
-        </div>
+        )}
       </div>
 
       {accounts.length === 0 ? (
@@ -112,7 +123,12 @@ export function AccountsTable({
           </TableHeader>
           <TableBody>
             {groups.map((group) => {
-              const subtotal = group.items.reduce((sum, a) => sum + toAmount(a.currentBalance), 0);
+              const subtotals = sumByCurrency(
+                group.items.map((a) => ({
+                  currencyCode: a.currencyCode,
+                  amount: toAmount(a.currentBalance),
+                }))
+              );
               return (
                 <Fragment key={group.type}>
                   <TableRow className="bg-paper-2 hover:bg-paper-2">
@@ -120,7 +136,7 @@ export function AccountsTable({
                       {t(`accounts.group.${group.type}`)} · {group.items.length}
                     </TableCell>
                     <TableCell className="amount py-2 text-right text-xs font-semibold text-ink-3">
-                      {money(subtotal)}
+                      {moneyList(subtotals)}
                     </TableCell>
                   </TableRow>
                   {group.items.map((account) => {
@@ -158,7 +174,7 @@ export function AccountsTable({
                             toAmount(account.currentBalance) < 0 ? "text-negative" : "text-ink"
                           )}
                         >
-                          {money(account.currentBalance)}
+                          {money(account.currentBalance, account.currencyCode)}
                         </TableCell>
                       </TableRow>
                     );

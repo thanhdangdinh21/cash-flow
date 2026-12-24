@@ -1,9 +1,11 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
+import { formatMoney, sumByCurrency } from "@repo/shared/money";
 import {
   addMonths,
   chartMonthLabel,
   dayLabel,
   money,
+  moneyList,
   monthEndDate,
   monthKeyOf,
   monthLabel,
@@ -13,6 +15,7 @@ import {
   shortDate,
   toAmount,
 } from "./format";
+import { i18n } from "./i18n";
 
 function isoOf(d: Date): string {
   const y = d.getFullYear();
@@ -22,28 +25,48 @@ function isoOf(d: Date): string {
 }
 
 describe("money", () => {
-  it("formats a positive amount with cents", () => {
-    expect(money(1234.5)).toBe("$1,234.50");
+  it.each([
+    [1234.5, "USD", {}, "$1,234.50"],
+    ["1234.5", "USD", {}, "$1,234.50"],
+    [1234.5, "USD", { cents: false }, "$1,235"],
+    [20, "USD", { sign: true }, "+ $20.00"],
+    [-20, "USD", {}, "− $20.00"],
+    ["-20", "USD", { sign: true }, "− $20.00"],
+    [5000000, "VND", {}, "₫5,000,000"],
+    [1234.5, "EUR", {}, "€1,234.50"],
+    [100, "CHF", {}, "Fr\u00a0100.00"],
+    [7, "???", {}, "???7.00"],
+  ])("formats %s %s in English", (n, currency, opts, text) => {
+    expect(money(n, currency, opts)).toBe(text);
   });
 
-  it("formats a negative amount with a sign using U+2212 minus", () => {
-    expect(money(-20, { sign: true })).toBe("− $20.00");
+  it.each([
+    [5000000, "VND", "5.000.000\u00a0₫"],
+    [-50000, "VND", "− 50.000\u00a0₫"],
+    [1234.5, "USD", "1.234,50\u00a0$"],
+    [1234.5, "EUR", "1.234,50\u00a0€"],
+  ])("formats %s %s in Vietnamese", (n, currency, text) => {
+    expect(formatMoney(n, currency, { lang: "vi" })).toBe(text);
   });
 
-  it("formats a positive amount with a sign", () => {
-    expect(money(20, { sign: true })).toBe("+ $20.00");
+  it("follows the UI language", async () => {
+    vi.stubGlobal("localStorage", { getItem: () => null, setItem: () => undefined });
+    await i18n.changeLanguage("vi");
+    expect(money(50000, "VND")).toBe("50.000\u00a0₫");
+    await i18n.changeLanguage("en");
+    expect(money(50000, "VND")).toBe("₫50,000");
+    vi.unstubAllGlobals();
   });
+});
 
-  it("formats without cents when cents: false", () => {
-    expect(money(1234.5, { cents: false })).toBe("$1,235");
-  });
-
-  it("accepts an API decimal string", () => {
-    expect(money("1234.5")).toBe("$1,234.50");
-  });
-
-  it("accepts a negative decimal string with a sign", () => {
-    expect(money("-20", { sign: true })).toBe("− $20.00");
+describe("per-currency totals", () => {
+  it("never adds different currencies together", () => {
+    const totals = sumByCurrency([
+      { currencyCode: "USD", amount: -10 },
+      { currencyCode: "VND", amount: -50000 },
+      { currencyCode: "USD", amount: 4 },
+    ]);
+    expect(moneyList(totals, { sign: true })).toBe("− $6.00 · − ₫50,000");
   });
 });
 

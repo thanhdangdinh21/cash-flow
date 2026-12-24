@@ -8,10 +8,22 @@ import { PrismaService } from '../../../prisma/prisma.service';
 
 const LIST_INCLUDE = {
   debitAccount: {
-    select: { id: true, name: true, type: true, isSystem: true },
+    select: {
+      id: true,
+      name: true,
+      type: true,
+      currencyCode: true,
+      isSystem: true,
+    },
   },
   creditAccount: {
-    select: { id: true, name: true, type: true, isSystem: true },
+    select: {
+      id: true,
+      name: true,
+      type: true,
+      currencyCode: true,
+      isSystem: true,
+    },
   },
   subCategory: {
     include: { category: { select: { id: true, name: true, icon: true } } },

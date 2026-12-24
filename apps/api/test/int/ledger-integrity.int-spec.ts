@@ -16,7 +16,7 @@ interface ApiBody {
   accessToken: string;
   loanId: string;
   holdings: { id: string }[];
-  series: { value: number }[];
+  currencies: { series: { value: number }[] }[];
   notificationsOn: boolean;
 }
 
@@ -221,7 +221,9 @@ describe('ledger integrity', () => {
     const gone = await c.account({ name: 'Gone', initialBalance: 500 });
     await c.send('delete', `/accounts/${gone.id}`);
     const { body } = await c.send('get', '/reports/net-worth');
-    expect(body.series.map((p) => p.value)).toEqual([0, 0, 0, 0, 0, 1000]);
+    expect(body.currencies[0].series.map((p) => p.value)).toEqual([
+      0, 0, 0, 0, 0, 1000,
+    ]);
   });
 
   describe('signup', () => {

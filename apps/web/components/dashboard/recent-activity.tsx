@@ -11,7 +11,7 @@ import {
   type LucideIcon,
 } from "lucide-react";
 import { dayLabel, money, toAmount } from "@/lib/format";
-import { txnAccountLabel, txnSign, txnTitle } from "@/lib/txn";
+import { txnAccountLabel, txnCurrency, txnSign, txnTitle } from "@/lib/txn";
 import { useTxnTitleLabels } from "@/lib/use-txn-labels";
 import { cn } from "@/lib/utils";
 import type { Transaction, TransactionType } from "@/lib/api/types";
@@ -70,7 +70,7 @@ export function RecentActivity({ recent }: { recent: Transaction[] }) {
                     sign === 0 && "text-ink"
                   )}
                 >
-                  {money(sign === 0 ? toAmount(txn.amount) : sign * toAmount(txn.amount), {
+                  {money(sign === 0 ? toAmount(txn.amount) : sign * toAmount(txn.amount), txnCurrency(txn), {
                     sign: sign !== 0,
                   })}
                 </span>

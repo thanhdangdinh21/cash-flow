@@ -214,8 +214,14 @@ export interface CreateSubCategoryInput {
 export interface Contact {
   id: string;
   name: string;
+  /** One entry per currency still owed; empty = settled up */
+  balances: ContactBalance[];
+}
+
+export interface ContactBalance {
+  currencyCode: string;
   /** Decimal — string over the wire. > 0 = they owe you, < 0 = you owe them */
-  balance: string;
+  amount: string;
 }
 
 export interface CreateContactInput {
@@ -231,6 +237,8 @@ export interface Loan {
   principal: string;
   /** Decimal — string over the wire */
   remainingAmount: string;
+  /** Only on GET /contacts/:id/loans, not on a transaction's `loan` */
+  currencyCode?: string;
   /** Decimal — string over the wire, or null */
   interestRate: string | null;
   interestPeriod: string | null;
@@ -250,6 +258,7 @@ export interface TransactionAccountRef {
   id: string;
   name: string;
   type: AccountType;
+  currencyCode: string;
   isSystem: boolean;
 }
 
@@ -371,22 +380,32 @@ export interface HomeReportWeek {
   spent: number;
 }
 
-export interface HomeReport {
+export interface HomeReportCurrency {
+  currencyCode: string;
   totalAssets: number;
   monthIncome: number;
   monthSpent: number;
   net: number;
   weeks: HomeReportWeek[];
+}
+
+// Every report has one entry per currency, main currency first. Amounts in
+// different currencies are never added together. Home, net worth and its
+// summary have at least one entry (if there is an account); spending and
+// category trend have none when there is no activity.
+export interface HomeReport {
+  currencies: HomeReportCurrency[];
   wallets: HomeReportWallet[];
   recent: Transaction[];
 }
 
 /**
- * GET /reports/net-worth-summary — the headline figures every screen shows.
+ * One currency of GET /reports/net-worth-summary — the headline figures.
  * inYourAccounts = assets − liabilities (loans ignored);
  * netWorth = inYourAccounts + owedToYou − youOwe. All plain numbers.
  */
-export interface NetWorthSummary {
+export interface CurrencyNetWorth {
+  currencyCode: string;
   /** Visible (non-system) ASSET account balances */
   assets: number;
   /** Visible (non-system) LIABILITY account balances */
@@ -400,6 +419,10 @@ export interface NetWorthSummary {
   netWorth: number;
 }
 
+export interface NetWorthSummary {
+  currencies: CurrencyNetWorth[];
+}
+
 export type NetWorthPeriod = "month" | "year";
 
 export interface NetWorthSeriesPoint {
@@ -408,8 +431,11 @@ export interface NetWorthSeriesPoint {
 }
 
 export interface NetWorthReport {
-  current: number;
-  series: NetWorthSeriesPoint[];
+  currencies: {
+    currencyCode: string;
+    current: number;
+    series: NetWorthSeriesPoint[];
+  }[];
 }
 
 export type SpendingDirection = "out" | "in";
@@ -422,9 +448,12 @@ export interface SpendingByCategoryItem {
 }
 
 export interface SpendingByCategoryReport {
-  total: number;
-  dailyAverage: number;
-  items: SpendingByCategoryItem[];
+  currencies: {
+    currencyCode: string;
+    total: number;
+    dailyAverage: number;
+    items: SpendingByCategoryItem[];
+  }[];
 }
 
 export interface SpendingByCategoryParams {
@@ -435,7 +464,10 @@ export interface SpendingByCategoryParams {
 
 export interface CategoryTrendReport {
   category: { id: string; name: string; icon: string };
-  thisMonth: number;
-  average: number;
-  series: NetWorthSeriesPoint[];
+  currencies: {
+    currencyCode: string;
+    thisMonth: number;
+    average: number;
+    series: NetWorthSeriesPoint[];
+  }[];
 }

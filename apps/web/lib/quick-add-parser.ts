@@ -16,6 +16,7 @@ export interface ParsedQuickAdd {
   subCategoryLabel?: string;
   accountId: string;
   accountName: string;
+  currencyCode: string;
 }
 
 interface QuickAddData {
@@ -140,5 +141,6 @@ export function parseQuickAdd(data: QuickAddData, input: string): ParsedQuickAdd
     subCategoryLabel: subCategory?.label,
     accountId: resolvedAccount?.id ?? "",
     accountName: resolvedAccount?.name ?? "",
+    currencyCode: resolvedAccount?.currencyCode ?? "",
   };
 }

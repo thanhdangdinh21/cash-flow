@@ -1,6 +1,9 @@
 import { Injectable, NotFoundException } from '@nestjs/common';
+import type { Prisma } from '@prisma/client';
 import { PrismaService } from '../../../prisma/prisma.service';
+import { sortCurrencies, userCurrencyOrder } from '../currency-groups';
 import { monthRange } from '../month-range';
+import { round4 } from '../net-worth.service';
 
 const MONTH_LABELS = [
   'Jan',
@@ -40,6 +43,7 @@ export class SpendingByCategoryUseCase {
       },
       select: {
         amount: true,
+        debitAccount: { select: { currencyCode: true } },
         subCategory: {
           select: {
             category: { select: { id: true, name: true, icon: true } },
@@ -48,31 +52,6 @@ export class SpendingByCategoryUseCase {
       },
     });
 
-    const byCat = new Map<
-      string,
-      {
-        categoryId: string | null;
-        name: string;
-        icon: string | null;
-        amount: number;
-      }
-    >();
-    let total = 0;
-    for (const r of rows) {
-      const amount = Number(r.amount);
-      total += amount;
-      const cat = r.subCategory?.category ?? null;
-      const key = cat?.id ?? '__uncategorized__';
-      const item = byCat.get(key) ?? {
-        categoryId: cat?.id ?? null,
-        name: cat?.name ?? 'Uncategorized',
-        icon: cat?.icon ?? null,
-        amount: 0,
-      };
-      item.amount += amount;
-      byCat.set(key, item);
-    }
-
     const elapsedDays = Math.max(
       1,
       Math.ceil(
@@ -80,12 +59,64 @@ export class SpendingByCategoryUseCase {
       ),
     );
 
-    return {
-      total,
-      dailyAverage: total / elapsedDays,
-      items: [...byCat.values()].sort((a, b) => b.amount - a.amount),
-    };
+    const order = await userCurrencyOrder(this.prisma, userId);
+    const currencies = sortCurrencies(
+      rows.map((r) => r.debitAccount.currencyCode),
+      order,
+    ).map((currencyCode) => {
+      const { total, items } = totalsByCategory(
+        rows.filter((r) => r.debitAccount.currencyCode === currencyCode),
+      );
+      return {
+        currencyCode,
+        total,
+        dailyAverage: round4(total / elapsedDays),
+        items,
+      };
+    });
+    return { currencies };
   }
+}
+
+function totalsByCategory(
+  rows: {
+    amount: Prisma.Decimal;
+    subCategory: {
+      category: { id: string; name: string; icon: string };
+    } | null;
+  }[],
+) {
+  const byCat = new Map<
+    string,
+    {
+      categoryId: string | null;
+      name: string;
+      icon: string | null;
+      amount: number;
+    }
+  >();
+  let total = 0;
+  for (const r of rows) {
+    const amount = Number(r.amount);
+    total += amount;
+    const cat = r.subCategory?.category ?? null;
+    const key = cat?.id ?? '__uncategorized__';
+    const item = byCat.get(key) ?? {
+      categoryId: cat?.id ?? null,
+      name: cat?.name ?? 'Uncategorized',
+      icon: cat?.icon ?? null,
+      amount: 0,
+    };
+    item.amount += amount;
+    byCat.set(key, item);
+  }
+
+  return {
+    total: round4(total),
+    items: [...byCat.values()]
+      .map((i) => ({ ...i, amount: round4(i.amount) }))
+      .sort((a, b) => b.amount - a.amount),
+  };
 }
 
 @Injectable()
@@ -113,36 +144,50 @@ export class CategoryTrendUseCase {
         subCategory: { categoryId },
         deletedAt: null,
       },
-      select: { amount: true, date: true },
+      select: {
+        amount: true,
+        date: true,
+        debitAccount: { select: { currencyCode: true } },
+      },
     });
 
-    const byMonth = new Map<number, number>();
-    for (const r of rows) {
-      const key = r.date.getUTCFullYear() * 12 + r.date.getUTCMonth();
-      byMonth.set(key, (byMonth.get(key) ?? 0) + Number(r.amount));
-    }
+    const order = await userCurrencyOrder(this.prisma, userId);
+    const currencies = sortCurrencies(
+      rows.map((r) => r.debitAccount.currencyCode),
+      order,
+    ).map((currencyCode) => {
+      const byMonth = new Map<number, number>();
+      for (const r of rows) {
+        if (r.debitAccount.currencyCode !== currencyCode) continue;
+        const key = r.date.getUTCFullYear() * 12 + r.date.getUTCMonth();
+        byMonth.set(key, (byMonth.get(key) ?? 0) + Number(r.amount));
+      }
 
-    const series: { label: string; value: number }[] = [];
-    for (let i = months - 1; i >= 0; i--) {
-      const d = new Date(
-        Date.UTC(now.getUTCFullYear(), now.getUTCMonth() - i, 1),
-      );
-      const key = d.getUTCFullYear() * 12 + d.getUTCMonth();
-      series.push({
-        label: MONTH_LABELS[d.getUTCMonth()],
-        value: byMonth.get(key) ?? 0,
-      });
-    }
+      const series: { label: string; value: number }[] = [];
+      for (let i = months - 1; i >= 0; i--) {
+        const d = new Date(
+          Date.UTC(now.getUTCFullYear(), now.getUTCMonth() - i, 1),
+        );
+        const key = d.getUTCFullYear() * 12 + d.getUTCMonth();
+        series.push({
+          label: MONTH_LABELS[d.getUTCMonth()],
+          value: round4(byMonth.get(key) ?? 0),
+        });
+      }
 
-    const thisMonth = series[series.length - 1]?.value ?? 0;
-    const average =
-      series.reduce((s, p) => s + p.value, 0) / (series.length || 1);
+      return {
+        currencyCode,
+        thisMonth: series.at(-1)?.value ?? 0,
+        average: round4(
+          series.reduce((s, p) => s + p.value, 0) / (series.length || 1),
+        ),
+        series,
+      };
+    });
 
     return {
       category: { id: category.id, name: category.name, icon: category.icon },
-      thisMonth,
-      average,
-      series,
+      currencies,
     };
   }
 }

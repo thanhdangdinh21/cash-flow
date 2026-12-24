@@ -5,7 +5,8 @@ import { useMutation } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
 import { api } from '@/lib/api';
 import { useAccounts, useMoneyInvalidation } from '@/lib/hooks';
-import { money, num } from '@/lib/format';
+import { sumByCurrency } from '@repo/shared/money';
+import { money, moneyList, num } from '@/lib/format';
 import type { AccountData, AccountType } from '@/lib/types';
 import { Page } from '@/components/ui/Page';
 import { Head, HeadAction } from '@/components/ui/Head';
@@ -31,7 +32,7 @@ function Amount({ value, currency, dim = false }: { value: number; currency: str
       }`}
       style={{ fontVariant: ['tabular-nums'], letterSpacing: -0.15 }}
     >
-      {value < 0 ? `− ${money(Math.abs(value), { currency })}` : money(value, { currency })}
+      {money(value, currency)}
     </Text>
   );
 }
@@ -99,9 +100,13 @@ export default function AccountsListScreen() {
                 className="font-sans-semibold text-[13px] text-ink-3"
                 style={{ fontVariant: ['tabular-nums'] }}
               >
-                {money(
-                  group.items.reduce((s, a) => s + num(a.currentBalance), 0),
-                  { currency: group.items[0]?.currencyCode },
+                {moneyList(
+                  sumByCurrency(
+                    group.items.map((a) => ({
+                      currencyCode: a.currencyCode,
+                      amount: num(a.currentBalance),
+                    })),
+                  ),
                 )}
               </Text>
             }

@@ -136,7 +136,8 @@ A **real double-entry ledger**, not a list of transactions:
 - **Two headline figures, one calculation** ([`NetWorthService`](apps/api/src/reports/application/net-worth.service.ts), served by `GET /api/reports/net-worth-summary`):
   - **In your accounts** = visible `ASSET` balances − visible `LIABILITY` balances. Loans don't count: with $100, borrowing $20 makes it $120; then lending $30 makes it $90.
   - **Net worth** = all `ASSET` balances − all `LIABILITY` balances, **including the hidden loan system accounts** (Receivables = `ASSET`, "owed to you"; Payables = `LIABILITY`, "you owe"). Lending or borrowing leaves it unchanged; in the example above it stays $100.
-  - `EQUITY`, `INCOME` and `EXPENSE` accounts are excluded from both, and loan interest is not accrued. Amounts are summed as-is across currencies for now.
+  - `EQUITY`, `INCOME` and `EXPENSE` accounts are excluded from both, and loan interest is not accrued.
+  - **One figure per currency, no conversion.** Amounts in different currencies are never added together: every report returns a `currencies` array (main currency first, empty currencies left out), contacts have one balance per currency, and a loan's currency is that of the transaction that opened it. Both apps format amounts with `formatMoney` from `@repo/shared/money`, which requires a currency code.
   - The web Accounts header, dashboard and mobile Home lead with *In your accounts* and show net worth plus an "Owed to you · You owe" line beside it; Reports and mobile Insights chart net worth (`GET /api/reports/net-worth` uses the same calculation for `current`). Clients never sum `GET /accounts` themselves, since that list hides system accounts.
 - **Holdings** track multi-commodity positions (gold, BTC, shares) inside an `ASSET` account, each with its own quantity and cost basis.
 

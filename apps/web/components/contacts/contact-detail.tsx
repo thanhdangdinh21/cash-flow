@@ -7,8 +7,8 @@ import { Button } from "@/components/ui/button";
 import { QueryState, SkeletonBlock } from "@/components/ui/query-state";
 import { useOverlays } from "@/components/shell/overlays-context";
 import { useContactLoans, useContacts } from "@/hooks/use-contacts";
-import { dayLabel, money, toAmount } from "@/lib/format";
-import { cn } from "@/lib/utils";
+import { ContactBalances } from "@/components/contacts/contact-balances";
+import { dayLabel, money } from "@/lib/format";
 import type { Loan, LoanDirection } from "@/lib/api/types";
 
 function settleDirFor(direction: LoanDirection): "COLLECTED" | "REPAID" {
@@ -19,11 +19,12 @@ function LoanRow({ loan, contactId }: { loan: Loan; contactId: string }) {
   const { t, i18n } = useTranslation();
   const overlays = useOverlays();
   const isActive = loan.status === "ACTIVE";
+  const currency = loan.currencyCode ?? "";
 
   return (
     <div className="flex items-center justify-between gap-3 border-b border-line py-3 text-sm last:border-0">
       <div className="min-w-0 flex-1">
-        <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
           <span className="font-medium text-ink">
             {t(`add.debt.${loan.direction}.label`)}
           </span>
@@ -34,9 +35,9 @@ function LoanRow({ loan, contactId }: { loan: Loan; contactId: string }) {
         <div className="text-xs text-ink-3">{dayLabel(loan.date, i18n.language)}</div>
       </div>
       <div className="shrink-0 text-right">
-        <div className="amount font-semibold text-ink">{money(loan.remainingAmount)}</div>
+        <div className="amount font-semibold text-ink">{money(loan.remainingAmount, currency)}</div>
         <div className="text-[11px] text-ink-3">
-          {t("contacts.ofPrincipal", { amount: money(loan.principal) })}
+          {t("contacts.ofPrincipal", { amount: money(loan.principal, currency) })}
         </div>
       </div>
       {isActive && (
@@ -66,7 +67,6 @@ export function ContactDetail({ contactId }: { contactId: string }) {
   const query = useContactLoans(contactId);
 
   if (!contact) return null;
-  const balance = toAmount(contact.balance);
 
   return (
     <aside className="flex w-[380px] shrink-0 flex-col gap-4 overflow-y-auto rounded-lg border border-line bg-surface p-5">
@@ -76,25 +76,11 @@ export function ContactDetail({ contactId }: { contactId: string }) {
         </span>
         <div className="min-w-0 flex-1">
           <div className="truncate text-[15px] font-semibold text-ink">{contact.name}</div>
-          <div className="truncate text-xs text-ink-3">
-            {balance > 0
-              ? t("contacts.owesYou")
-              : balance < 0
-                ? t("contacts.youOwe")
-                : t("contacts.settled")}
-          </div>
         </div>
       </div>
 
-      <div
-        className={cn(
-          "amount text-[26px] font-semibold",
-          balance > 0 && "text-positive",
-          balance < 0 && "text-negative",
-          balance === 0 && "text-ink"
-        )}
-      >
-        {money(Math.abs(balance))}
+      <div className="flex flex-col gap-2">
+        <ContactBalances balances={contact.balances} large />
       </div>
 
       <div className="border-t border-line pt-3.5">
