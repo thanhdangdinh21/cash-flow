@@ -17,7 +17,7 @@ import {
 } from "@/components/ui/select";
 import { useCreateAccount } from "@/hooks/use-accounts";
 import { extractErrorMessage } from "@/lib/api/errors";
-import { parseAmountText, sanitizeAmountInput } from "@/lib/format";
+import { parseMoneyText, sanitizeMoneyInput } from "@repo/shared/amount";
 import { cn } from "@/lib/utils";
 import type { AccountType } from "@/lib/api/types";
 
@@ -54,6 +54,10 @@ function CreateAccountForm({ onClose }: { onClose: () => void }) {
       setError(t("accounts.nameRequired"));
       return;
     }
+    if (Number.isNaN(parseMoneyText(initialBalance))) {
+      setError(t("add.errors.amount"));
+      return;
+    }
     setError(null);
 
     createAccount.mutate(
@@ -61,7 +65,7 @@ function CreateAccountForm({ onClose }: { onClose: () => void }) {
         name: name.trim(),
         type: KIND_TYPE[kind],
         currencyCode,
-        initialBalance: initialBalance ? parseAmountText(initialBalance) : undefined,
+        initialBalance: initialBalance ? parseMoneyText(initialBalance) : undefined,
         holdings:
           kind === "commodity"
             ? [{ name: name.trim(), unitName: unitName.trim() || "unit" }]
@@ -141,7 +145,7 @@ function CreateAccountForm({ onClose }: { onClose: () => void }) {
           <Input
             id={`${fieldId}-balance`}
             value={initialBalance}
-            onChange={(e) => setInitialBalance(sanitizeAmountInput(e.target.value))}
+            onChange={(e) => setInitialBalance(sanitizeMoneyInput(e.target.value))}
             placeholder="0.00"
           />
         </div>

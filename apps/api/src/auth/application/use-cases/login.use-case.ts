@@ -4,6 +4,7 @@ import * as bcrypt from 'bcrypt';
 import { USER_REPOSITORY } from '../../../users/domain/user.repository.interface';
 import type { IUserRepository } from '../../../users/domain/user.repository.interface';
 import type { LoginDto } from '../dtos/login.dto';
+import { findUserByEmail } from '../find-user-by-email';
 
 @Injectable()
 export class LoginUseCase {
@@ -13,7 +14,7 @@ export class LoginUseCase {
   ) {}
 
   async execute(dto: LoginDto) {
-    const user = await this.users.findByEmail(dto.email);
+    const user = await findUserByEmail(this.users, dto.email);
     if (!user) throw new UnauthorizedException('Invalid credentials');
 
     const valid = await bcrypt.compare(dto.password, user.passwordHash);

@@ -4,6 +4,7 @@ import {
   Injectable,
   NotFoundException,
 } from '@nestjs/common';
+import { lockUserLedger } from '../../../prisma/lock-user-ledger';
 import { PrismaService } from '../../../prisma/prisma.service';
 import { balanceDelta } from '../balance.helpers';
 
@@ -20,25 +21,26 @@ export class DeleteTransactionUseCase {
   constructor(private readonly prisma: PrismaService) {}
 
   async execute(userId: string, id: string) {
-    const txn = await this.prisma.transaction.findUnique({
-      where: { id },
-      include: {
-        journalEntries: {
-          where: { deletedAt: null },
-          include: { account: true, holding: true },
-        },
-        loan: true,
-      },
-    });
-    if (!txn) throw new NotFoundException('Transaction not found');
-    if (txn.userId !== userId) throw new ForbiddenException();
-    if (txn.deletedAt)
-      throw new BadRequestException('Transaction is already deleted');
-
-    const amount = Number(txn.amount);
-    const now = new Date();
-
     await this.prisma.$transaction(async (tx) => {
+      await lockUserLedger(tx, userId);
+      const txn = await tx.transaction.findUnique({
+        where: { id },
+        include: {
+          journalEntries: {
+            where: { deletedAt: null },
+            include: { account: true, holding: true },
+          },
+          loan: true,
+        },
+      });
+      if (!txn) throw new NotFoundException('Transaction not found');
+      if (txn.userId !== userId) throw new ForbiddenException();
+      if (txn.deletedAt)
+        throw new BadRequestException('Transaction is already deleted');
+
+      const amount = Number(txn.amount);
+      const now = new Date();
+
       for (const entry of txn.journalEntries) {
         await tx.account.update({
           where: { id: entry.accountId },
@@ -59,6 +61,11 @@ export class DeleteTransactionUseCase {
           // the holding's current average — a documented v1 approximation,
           // since the original average isn't stored.
           const h = entry.holding!;
+          if (wasPurchase && h.currentQuantity.lessThan(entry.quantity)) {
+            throw new BadRequestException(
+              `Some of this ${h.name} has been sold. Delete the sale first`,
+            );
+          }
           const currentQty = Number(h.currentQuantity);
           const avg = currentQty > 0 ? Number(h.currentCost) / currentQty : 0;
           await tx.holding.update({

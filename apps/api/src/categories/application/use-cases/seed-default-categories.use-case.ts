@@ -1,4 +1,5 @@
 import { Injectable } from '@nestjs/common';
+import type { Prisma } from '@prisma/client';
 import { PrismaService } from '../../../prisma/prisma.service';
 
 // Copies the global DefaultCategory master list into a user's own categories.
@@ -8,29 +9,33 @@ import { PrismaService } from '../../../prisma/prisma.service';
 export class SeedDefaultCategoriesUseCase {
   constructor(private readonly prisma: PrismaService) {}
 
-  async execute(userId: string): Promise<void> {
-    const defaults = await this.prisma.defaultCategory.findMany({
+  /** Pass `tx` to seed inside the caller's Prisma transaction (signup). */
+  async execute(userId: string, tx?: Prisma.TransactionClient): Promise<void> {
+    if (tx) return this.copyDefaults(tx, userId);
+    await this.prisma.$transaction((own) => this.copyDefaults(own, userId));
+  }
+
+  private async copyDefaults(tx: Prisma.TransactionClient, userId: string) {
+    const defaults = await tx.defaultCategory.findMany({
       include: { subCategories: true },
     });
 
-    await this.prisma.$transaction(async (tx) => {
-      for (const d of defaults) {
-        await tx.category.create({
-          data: {
-            userId,
-            name: d.name,
-            icon: d.icon,
-            accountType: d.accountType,
-            isDefault: true,
-            subCategories: {
-              create: d.subCategories.map((s) => ({
-                name: s.name,
-                isDefault: true,
-              })),
-            },
+    for (const d of defaults) {
+      await tx.category.create({
+        data: {
+          userId,
+          name: d.name,
+          icon: d.icon,
+          accountType: d.accountType,
+          isDefault: true,
+          subCategories: {
+            create: d.subCategories.map((s) => ({
+              name: s.name,
+              isDefault: true,
+            })),
           },
-        });
-      }
-    });
+        },
+      });
+    }
   }
 }

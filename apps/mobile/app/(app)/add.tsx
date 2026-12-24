@@ -20,6 +20,7 @@ import {
   useContacts,
   useMoneyInvalidation,
 } from '@/lib/hooks';
+import { parseMoneyText } from '@repo/shared/amount';
 import { currencySymbol, fieldDate, money, num } from '@/lib/format';
 import type {
   AccountData,
@@ -108,7 +109,7 @@ export default function AddTransactionScreen() {
     (l) => l.direction === (debtDir === 'COLLECTED' ? 'LENT' : 'BORROWED'),
   );
 
-  const amountNum = parseFloat(amount || '0');
+  const amountNum = parseMoneyText(amount);
   const moneyIn = type === 'INCOME' || (type === 'LOAN' && dir.in);
   const amountColor = moneyIn ? 'text-positive' : 'text-ink';
   const amountPrefix =
@@ -130,7 +131,7 @@ export default function AddTransactionScreen() {
                 loanDirection: debtDir,
                 ...(contact ? { contactId: contact.id } : { contactName: newContactName.trim() }),
                 ...(interestRate && {
-                  interestRate: parseFloat(interestRate),
+                  interestRate: parseFloat(interestRate.replace(',', '.')),
                   interestPeriod,
                 }),
               }
