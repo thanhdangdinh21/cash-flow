@@ -34,7 +34,9 @@
       "hasAccount": "Đã có tài khoản?",
       "login": "Đăng nhập",
       "namePlaceholder": "Tên của bạn",
-      "seedNote": "Bạn sẽ bắt đầu với ba tài khoản — Ví tiền mặt, Thu nhập chung, Chi tiêu chung — cùng các danh mục thường dùng. Có thể thay đổi sau."
+      "seedNote": "Bạn sẽ bắt đầu với ba tài khoản — Ví tiền mặt, Thu nhập chung, Chi tiêu chung — cùng các danh mục thường dùng. Có thể thay đổi sau.",
+      "currency": "Tiền tệ của ví đầu tiên",
+      "currencyHint": "Mỗi ví có tiền tệ riêng, nên bạn có thể thêm ví bằng tiền tệ khác sau."
     }
   },
   "settings": {
@@ -103,7 +105,7 @@
     "create": {
       "eyebrow": "Mới",
       "title": "Tạo tài khoản",
-      "currencyLock": "Tiền tệ sẽ bị khoá sau khi tạo tài khoản.",
+      "currencyLock": "Bạn có thể đổi tiền tệ cho đến khi tài khoản có giao dịch.",
       "commodityTitle": "Theo dõi hàng hoá",
       "commodityHint": "Đếm cả số lượng lẫn chi phí — vàng, cổ phiếu, điểm.",
       "unitName": "Tên đơn vị",
@@ -133,7 +135,9 @@
       "in": "Vào",
       "out": "Ra",
       "history": "Lịch sử",
-      "noHistory": "Chưa có giao dịch."
+      "noHistory": "Chưa có giao dịch.",
+      "currencyChangeable": "Bạn có thể đổi cho đến khi tài khoản có giao dịch. Con số giữ nguyên, không quy đổi.",
+      "currencyLocked": "Đã khoá vì tài khoản này có giao dịch."
     }
   },
   "profile": {

@@ -34,7 +34,9 @@
       "hasAccount": "Already have an account?",
       "login": "Sign in",
       "namePlaceholder": "Your name",
-      "seedNote": "We'll start you with three accounts — Cash wallet, General income, General expense — plus everyday categories. Change any of it later."
+      "seedNote": "We'll start you with three accounts — Cash wallet, General income, General expense — plus everyday categories. Change any of it later.",
+      "currency": "Currency of your first wallet",
+      "currencyHint": "Each wallet has its own currency, so you can add wallets in others later."
     }
   },
   "settings": {
@@ -103,7 +105,7 @@
     "create": {
       "eyebrow": "New",
       "title": "Create account",
-      "currencyLock": "Currency is locked once the account is created.",
+      "currencyLock": "You can change the currency until the account has transactions.",
       "commodityTitle": "Track a commodity",
       "commodityHint": "Count quantity as well as cost — gold, stock, points.",
       "unitName": "Unit name",
@@ -133,7 +135,9 @@
       "in": "In",
       "out": "Out",
       "history": "History",
-      "noHistory": "No transactions yet."
+      "noHistory": "No transactions yet.",
+      "currencyChangeable": "You can change this until the account has transactions. The number stays the same, it isn't converted.",
+      "currencyLocked": "Locked, because this account has transactions."
     }
   },
   "profile": {

@@ -7,6 +7,7 @@ import type {
   UpdateAccountData,
 } from '../domain/account.repository.interface';
 import type { AccountEntity } from '../domain/account.entity';
+import { changeAccountCurrency } from './account-currency';
 import { postOpeningBalance, takesOpeningBalance } from './opening-balance';
 
 @Injectable()
@@ -68,10 +69,13 @@ export class AccountRepository implements IAccountRepository {
     });
   }
 
-  update(id: string, data: UpdateAccountData): Promise<AccountEntity> {
-    return this.prisma.account.update({
-      where: { id },
-      data,
+  update(
+    id: string,
+    { name, currencyCode }: UpdateAccountData,
+  ): Promise<AccountEntity> {
+    return this.prisma.$transaction(async (tx) => {
+      if (currencyCode) await changeAccountCurrency(tx, id, currencyCode);
+      return tx.account.update({ where: { id }, data: { name } });
     });
   }
 

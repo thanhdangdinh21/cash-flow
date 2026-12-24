@@ -13,7 +13,9 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
+import { CurrencySelect } from "@/components/ui/currency-select";
 import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
 import { QueryState, SkeletonBlock } from "@/components/ui/query-state";
 import {
   useAccount,
@@ -356,8 +358,26 @@ export function AccountInspector({
 
               <dl className="flex flex-col text-sm">
                 <Field label={t("accounts.form.type")} value={t(`accounts.type.${account.type}`)} />
-                <Field label={t("accounts.form.currency")} value={account.currencyCode} />
+                {!account.canChangeCurrency && (
+                  <Field label={t("accounts.form.currency")} value={account.currencyCode} />
+                )}
               </dl>
+              {account.canChangeCurrency ? (
+                <div className="-mt-1 flex flex-col gap-1.5">
+                  <Label htmlFor="account-currency">{t("accounts.form.currency")}</Label>
+                  <CurrencySelect
+                    id="account-currency"
+                    value={account.currencyCode}
+                    disabled={updateAccount.isPending}
+                    onChange={(currencyCode) =>
+                      updateAccount.mutate({ id: account.id, input: { currencyCode } })
+                    }
+                  />
+                  <p className="text-xs text-ink-3">{t("accounts.detail.currencyChangeable")}</p>
+                </div>
+              ) : (
+                <p className="-mt-2 text-xs text-ink-3">{t("accounts.detail.currencyLocked")}</p>
+              )}
 
               {isCommodity ? (
                 <HoldingsSection account={account} />

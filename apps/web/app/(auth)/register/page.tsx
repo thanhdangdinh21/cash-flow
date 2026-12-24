@@ -5,13 +5,17 @@ import Link from "next/link";
 import { useTranslation } from "react-i18next";
 import { useRegister } from "@/hooks/use-auth";
 import { extractErrorMessage } from "@/lib/api/errors";
+import { defaultCurrency } from "@repo/shared/currencies";
 import { Button } from "@/components/ui/button";
+import { CurrencySelect } from "@/components/ui/currency-select";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 
 export default function RegisterPage() {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   const [form, setForm] = useState({ name: "", email: "", password: "" });
+  const [pickedCurrency, setPickedCurrency] = useState<string | null>(null);
+  const currencyCode = pickedCurrency ?? defaultCurrency(i18n.language);
   const [error, setError] = useState("");
 
   const register = useRegister({
@@ -22,7 +26,7 @@ export default function RegisterPage() {
   function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
     setError("");
-    register.mutate(form);
+    register.mutate({ ...form, currencyCode });
   }
 
   return (
@@ -70,6 +74,12 @@ export default function RegisterPage() {
             required
             minLength={8}
           />
+        </div>
+
+        <div className="space-y-1.5">
+          <Label htmlFor="currency">{t("auth.register.currency")}</Label>
+          <CurrencySelect id="currency" value={currencyCode} onChange={setPickedCurrency} />
+          <p className="text-xs text-ink-3">{t("auth.register.currencyHint")}</p>
         </div>
 
         {error && (

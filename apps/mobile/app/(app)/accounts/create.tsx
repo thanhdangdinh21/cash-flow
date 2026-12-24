@@ -1,18 +1,18 @@
 import { useState } from 'react';
-import { Alert, ScrollView, Switch, Text, TouchableOpacity, View } from 'react-native';
+import { Alert, Switch, Text, TouchableOpacity, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { router } from 'expo-router';
 import { useMutation } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
 import { parseMoneyText } from '@repo/shared/amount';
-import { CURRENCIES } from '@repo/shared/currencies';
 import { api } from '@/lib/api';
-import { useMoneyInvalidation } from '@/lib/hooks';
+import { useAccounts, useMoneyInvalidation } from '@/lib/hooks';
 import type { AccountType } from '@/lib/types';
+import { CurrencySheet } from '@/components/CurrencySheet';
 import { Page } from '@/components/ui/Page';
 import { Head } from '@/components/ui/Head';
 import { Eyebrow } from '@/components/ui/Eyebrow';
-import { InputField } from '@/components/ui/Field';
+import { Field, InputField } from '@/components/ui/Field';
 import { Segs } from '@/components/ui/Segs';
 import { BlockBtn } from '@/components/ui/BlockBtn';
 
@@ -23,7 +23,11 @@ export default function CreateAccountScreen() {
   const invalidate = useMoneyInvalidation();
   const [name, setName] = useState('');
   const [type, setType] = useState<AccountType>('ASSET');
-  const [currencyCode, setCurrencyCode] = useState('USD');
+  // Starts as the first wallet's currency; every wallet can have its own
+  const { data: accounts = [] } = useAccounts();
+  const [pickedCurrency, setPickedCurrency] = useState<string | null>(null);
+  const currencyCode = pickedCurrency ?? accounts[0]?.currencyCode ?? 'USD';
+  const [currencySheet, setCurrencySheet] = useState(false);
   const [initialBalance, setInitialBalance] = useState('');
   const [commodity, setCommodity] = useState(false);
   const [unitName, setUnitName] = useState('');
@@ -96,19 +100,20 @@ export default function CreateAccountScreen() {
         />
       </View>
 
-      <View className="pt-1 pb-3.5 border-t border-line">
-        <Eyebrow className="mt-3 mb-2.5 text-[10.5px]">{t('accounts.form.currency')}</Eyebrow>
-        <ScrollView horizontal showsHorizontalScrollIndicator={false}>
-          <Segs
-            options={CURRENCIES.map((c) => c.code)}
-            value={currencyCode}
-            onChange={setCurrencyCode}
-          />
-        </ScrollView>
-        <View className="flex-row items-center gap-2 mt-2.5">
-          <Ionicons name="lock-closed-outline" size={13} color="#8C897D" />
-          <Text className="font-sans text-[12.5px] text-ink-3">{t('accounts.create.currencyLock')}</Text>
-        </View>
+      <View className="pb-3.5 border-t border-line">
+        <Field
+          first
+          label={t('accounts.form.currency')}
+          value={currencyCode}
+          onPress={() => setCurrencySheet(true)}
+        />
+        <Text className="font-sans text-[12.5px] text-ink-3">{t('accounts.create.currencyLock')}</Text>
+        <CurrencySheet
+          visible={currencySheet}
+          onClose={() => setCurrencySheet(false)}
+          value={currencyCode}
+          onSelect={setPickedCurrency}
+        />
       </View>
 
       {/* Starting balance — money in an asset, amount owed on a liability.

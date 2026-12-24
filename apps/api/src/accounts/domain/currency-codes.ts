@@ -1,0 +1,30 @@
+// Mirrors CURRENCIES in @repo/shared/currencies: that package ships raw .ts the
+// compiled API can't require at runtime. currency-codes.spec.ts fails if the
+// two lists drift apart.
+export const CURRENCY_CODES = [
+  'USD',
+  'EUR',
+  'GBP',
+  'JPY',
+  'VND',
+  'AUD',
+  'CAD',
+  'CHF',
+  'CNY',
+  'HKD',
+  'SGD',
+  'KRW',
+  'THB',
+  'INR',
+  'MXN',
+  'BRL',
+  'ZAR',
+  'AED',
+  'SAR',
+  'NOK',
+  'SEK',
+  'DKK',
+  'NZD',
+  'TRY',
+  'XAU',
+] as const;
